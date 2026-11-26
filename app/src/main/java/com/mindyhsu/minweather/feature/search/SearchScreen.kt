@@ -29,7 +29,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import com.mindyhsu.minweather.R
-import com.mindyhsu.minweather.model.geo.LocationInfo
+import com.mindyhsu.minweather.domain.model.Place
 import com.mindyhsu.minweather.ui.EmptyState
 import com.mindyhsu.minweather.ui.LoadingOverlay
 import com.mindyhsu.minweather.utils.emptyString
@@ -39,12 +39,12 @@ import com.mindyhsu.minweather.utils.emptyString
 fun SearchScreen(
     modifier: Modifier = Modifier,
     searchQuery: String,
-    searchResults: List<LocationInfo>,
-    recentLocations: List<LocationInfo>,
+    searchResults: List<Place>,
+    recentLocations: List<Place>,
     isSearching: Boolean,
     onSearchTextChange: (String) -> Unit,
     onExitSearchMode: () -> Unit,
-    onSearchResultClick: (LocationInfo) -> Unit
+    onSearchResultClick: (Place) -> Unit
 ) {
     var isExpanded by remember { mutableStateOf(true) }
     val focusRequester = remember { FocusRequester() }
@@ -118,7 +118,7 @@ fun SearchScreen(
                         Modifier
                             .fillMaxSize()
                             .padding(dimensionResource(R.dimen.spacing_l))
-                    val callback: (LocationInfo) -> Unit = { location ->
+                    val callback: (Place) -> Unit = { location ->
                         onSearchResultClick(location)
                     }
 

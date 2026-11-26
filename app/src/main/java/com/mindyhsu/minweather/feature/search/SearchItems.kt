@@ -12,13 +12,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.dimensionResource
 import com.mindyhsu.minweather.R
-import com.mindyhsu.minweather.model.geo.LocationInfo
+import com.mindyhsu.minweather.domain.model.Place
 
 @Composable
 fun SearchItems(
     modifier: Modifier = Modifier,
-    items: List<LocationInfo>,
-    onItemClick: (LocationInfo) -> Unit
+    items: List<Place>,
+    onItemClick: (Place) -> Unit
 ) {
     LazyColumn(
         modifier = modifier,

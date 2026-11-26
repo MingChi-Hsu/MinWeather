@@ -1,8 +1,8 @@
 package com.mindyhsu.minweather.data.remote
 
-import com.mindyhsu.minweather.model.geo.LocationInfo
-import com.mindyhsu.minweather.model.weather.CurrentWeather
-import com.mindyhsu.minweather.model.weather.Forecast
+import com.mindyhsu.minweather.data.remote.dto.LocationInfo
+import com.mindyhsu.minweather.data.remote.dto.CurrentWeather
+import com.mindyhsu.minweather.data.remote.dto.Forecast
 import retrofit2.http.GET
 import retrofit2.http.Query
 
