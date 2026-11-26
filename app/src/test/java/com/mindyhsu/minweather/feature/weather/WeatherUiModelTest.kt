@@ -1,5 +1,7 @@
 package com.mindyhsu.minweather.feature.weather
 
+import com.mindyhsu.minweather.domain.model.Coordinates
+import com.mindyhsu.minweather.domain.model.Place
 import com.mindyhsu.minweather.domain.model.WeatherReport
 import com.mindyhsu.minweather.domain.model.WeatherSlot
 import com.mindyhsu.minweather.fake.FakeWeatherRepository
@@ -27,30 +29,43 @@ class WeatherUiModelTest {
 
     @Test
     fun `location name is the place picked in search when there is one`() {
-        val model = weatherUiModel(name = "Song", country = "TW", selectedLocationName = "Zhongli District, TW")
+        val model = weatherUiModel(
+            name = "Song",
+            country = "TW",
+            selectedPlace = place(name = "Zhongli District", country = "TW")
+        )
 
-        assertEquals("Zhongli District, TW", model.getLocationName())
+        assertEquals("Zhongli District, TW", model.getLocationName(Locale.UK))
+    }
+
+    @Test
+    fun `location name of a picked place is in the device language`() {
+        val model = weatherUiModel(
+            selectedPlace = place(name = "Taipei", country = "TW", localNames = mapOf("zh" to "臺北市"))
+        )
+
+        assertEquals("臺北市, TW", model.getLocationName(Locale.TRADITIONAL_CHINESE))
     }
 
     @Test
     fun `location name falls back to the weather's city and country`() {
         val model = weatherUiModel(name = "London", country = "GB")
 
-        assertEquals("London, GB", model.getLocationName())
+        assertEquals("London, GB", model.getLocationName(Locale.UK))
     }
 
     @Test
     fun `location name skips a blank city name`() {
         val model = weatherUiModel(name = "", country = "GB")
 
-        assertEquals("GB", model.getLocationName())
+        assertEquals("GB", model.getLocationName(Locale.UK))
     }
 
     @Test
     fun `location name is empty when the weather has no city or country`() {
         val model = weatherUiModel(name = null, country = null)
 
-        assertEquals("", model.getLocationName())
+        assertEquals("", model.getLocationName(Locale.UK))
     }
 
     // --- getNext24HForecast() ---
@@ -148,7 +163,7 @@ class WeatherUiModelTest {
         name: String? = "London",
         country: String? = "GB",
         forecastItems: List<WeatherSlot> = emptyList(),
-        selectedLocationName: String? = null,
+        selectedPlace: Place? = null,
     ) = WeatherUiModel(
         report = WeatherReport(
             current = FakeWeatherRepository.currentConditions(
@@ -159,8 +174,11 @@ class WeatherUiModelTest {
             ),
             forecast = forecastItems
         ),
-        selectedLocationName = selectedLocationName
+        selectedPlace = selectedPlace
     )
+
+    private fun place(name: String, country: String, localNames: Map<String, String> = emptyMap()) =
+        Place(name = name, localNames = localNames, country = country, coordinates = Coordinates(0.0, 0.0))
 
     private fun slots(date: LocalDate, vararg hours: Int) =
         hours.map { item(date.atTime(it, 0), temp = 10.0) }

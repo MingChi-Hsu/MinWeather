@@ -166,12 +166,12 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    private fun loadWeather(coordinates: Coordinates, selectedLocationName: String) {
+    private fun loadWeather(coordinates: Coordinates, selectedPlace: Place) {
         viewModelScope.launch {
             _isLoading.value = true
 
             when (val result = getWeather(coordinates)) {
-                is Result.Success -> _weatherUiModel.value = WeatherUiModel(result.data, selectedLocationName)
+                is Result.Success -> _weatherUiModel.value = WeatherUiModel(result.data, selectedPlace)
                 else -> Timber.d("[HomeViewModel] weather unavailable")
             }
 
@@ -190,7 +190,7 @@ class HomeViewModel @Inject constructor(
         addRecent(item)
         loadWeather(
             coordinates = item.coordinates,
-            selectedLocationName = listOfNotNull(item.name, item.country).joinToString(", ")
+            selectedPlace = item
         )
         exitSearchMode()
     }

@@ -27,6 +27,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
+import java.util.Locale
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -135,7 +136,7 @@ class HomeViewModelTest {
         viewModel.onResultClick(place("Zhongli District", "TW"))
         advanceUntilIdle()
 
-        assertEquals("Zhongli District, TW", viewModel.weatherUiState.value.data?.getLocationName())
+        assertEquals("Zhongli District, TW", viewModel.weatherUiState.value.data?.getLocationName(Locale.UK))
         assertFalse(viewModel.isSearchMode.value)
     }
 
