@@ -126,7 +126,7 @@ class HomeViewModelTest {
     // --- Search results ---
 
     @Test
-    fun `picking a search result shows its name instead of the API city name`() = runTest(testDispatcher) {
+    fun `picking a search result shows its name instead of the weather's city name`() = runTest(testDispatcher) {
         weatherRepository.currentConditionsResult = Result.Success(FakeWeatherRepository.currentConditions(cityName = "Song"))
         collectUiStates()
         viewModel.enterSearchMode()

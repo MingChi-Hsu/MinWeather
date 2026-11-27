@@ -33,7 +33,7 @@ class WeatherUiModelTest {
     }
 
     @Test
-    fun `location name falls back to the API city and country`() {
+    fun `location name falls back to the weather's city and country`() {
         val model = weatherUiModel(name = "London", country = "GB")
 
         assertEquals("London, GB", model.getLocationName())
@@ -47,7 +47,7 @@ class WeatherUiModelTest {
     }
 
     @Test
-    fun `location name is empty when the API has no city or country`() {
+    fun `location name is empty when the weather has no city or country`() {
         val model = weatherUiModel(name = null, country = null)
 
         assertEquals("", model.getLocationName())
@@ -57,7 +57,7 @@ class WeatherUiModelTest {
 
     @Test
     fun `24-hour forecast usually has 8 slots`() {
-        // At 09:20 the API's next slot is 12:00, and 09:00 tomorrow is still within 24 hours
+        // At 09:20 the next slot is 12:00, and 09:00 tomorrow is still within 24 hours
         val model = weatherUiModel(
             now = LocalDateTime.of(2026, 11, 13, 9, 20),
             forecastItems = slots(now.toLocalDate(), 12, 15, 18, 21) +

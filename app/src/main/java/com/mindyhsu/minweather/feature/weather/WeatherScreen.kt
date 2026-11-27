@@ -165,7 +165,7 @@ fun WeatherScreen(
             )
         }
 
-        // --- Next 24H Forecast (every 3 hours) ---
+        // --- Next 24H Forecast ---
         item { HourlyForecastRow(items = data.getNext24HForecast(locale)) }
 
         item {

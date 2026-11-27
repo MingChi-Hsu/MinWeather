@@ -12,8 +12,8 @@ import kotlin.math.abs
 
 data class WeatherUiModel(
     val report: WeatherReport,
-    // Name of the place the user picked in search. The weather API's own city name is the nearest
-    // OpenWeather city to the coordinates, which can differ from the place the user chose
+    // Name of the place the user picked in search. The weather's own city name is the nearest city
+    // to the coordinates, which can differ from the place the user chose
     val selectedLocationName: String? = null
 ) {
     val current: CurrentConditions get() = report.current
