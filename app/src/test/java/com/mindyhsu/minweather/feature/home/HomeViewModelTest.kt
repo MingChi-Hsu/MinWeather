@@ -6,6 +6,7 @@ import com.mindyhsu.minweather.domain.model.Place
 import com.mindyhsu.minweather.domain.model.Result
 import com.mindyhsu.minweather.domain.usecase.GetCurrentLocationWeatherUseCase
 import com.mindyhsu.minweather.domain.usecase.GetWeatherUseCase
+import com.mindyhsu.minweather.domain.usecase.SearchPlacesUseCase
 import com.mindyhsu.minweather.fake.FakeLocationRepository
 import com.mindyhsu.minweather.fake.FakeWeatherRepository
 import kotlinx.coroutines.Dispatchers
@@ -51,7 +52,7 @@ class HomeViewModelTest {
         viewModel = HomeViewModel(
             getCurrentLocationWeather = GetCurrentLocationWeatherUseCase(locationRepository, getWeather),
             getWeather = getWeather,
-            locationRepository = locationRepository
+            searchPlaces = SearchPlacesUseCase(locationRepository)
         )
     }
 

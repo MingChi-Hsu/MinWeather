@@ -6,13 +6,12 @@ import com.mindyhsu.minweather.R
 import com.mindyhsu.minweather.domain.model.Coordinates
 import com.mindyhsu.minweather.domain.model.Place
 import com.mindyhsu.minweather.domain.model.Result
-import com.mindyhsu.minweather.domain.repository.LocationRepository
 import com.mindyhsu.minweather.domain.usecase.CurrentLocationWeather
 import com.mindyhsu.minweather.domain.usecase.GetCurrentLocationWeatherUseCase
 import com.mindyhsu.minweather.domain.usecase.GetWeatherUseCase
+import com.mindyhsu.minweather.domain.usecase.SearchPlacesUseCase
 import com.mindyhsu.minweather.feature.search.SEARCH_DEBOUNCE_MS
 import com.mindyhsu.minweather.feature.search.SearchUiState
-import com.mindyhsu.minweather.feature.search.isLongEnoughToSearch
 import com.mindyhsu.minweather.utils.emptyString
 import com.mindyhsu.minweather.feature.weather.WeatherUiModel
 import com.mindyhsu.minweather.feature.weather.WeatherUiState
@@ -41,8 +40,7 @@ import kotlin.time.Duration.Companion.milliseconds
 class HomeViewModel @Inject constructor(
     private val getCurrentLocationWeather: GetCurrentLocationWeatherUseCase,
     private val getWeather: GetWeatherUseCase,
-    // Search goes straight to the repository: a use case would only pass the call through
-    private val locationRepository: LocationRepository
+    private val searchPlaces: SearchPlacesUseCase
 ) : ViewModel() {
 
     private val _isSearchMode = MutableStateFlow(false)
@@ -115,14 +113,14 @@ class HomeViewModel @Inject constructor(
     }
 
     private suspend fun search(text: String) {
-        if (!isLongEnoughToSearch(text)) {
+        if (!searchPlaces.canSearch(text)) {
             _searchResults.value = emptyList()
             return
         }
 
         _isSearching.value = true
         try {
-            when (val result = locationRepository.searchPlace(locationName = text, limit = 5)) {
+            when (val result = searchPlaces(text)) {
                 is Result.Success -> _searchResults.value = result.data
                 is Result.Error -> Timber.d("[HomeViewModel] search result error")
                 is Result.Fail -> Timber.d("[HomeViewModel] search result fail")
@@ -187,7 +185,7 @@ class HomeViewModel @Inject constructor(
 
     fun onSearchTextChange(text: String) {
         _searchQuery.value = text
-        if (!isLongEnoughToSearch(text)) {
+        if (!searchPlaces.canSearch(text)) {
             _searchResults.value = emptyList()
         }
     }
