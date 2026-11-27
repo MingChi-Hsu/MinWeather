@@ -151,7 +151,7 @@ class HomeViewModelTest {
     }
 
     // --- Search typing ---
-    // These describe the behaviour we want, not the behaviour today (fix/search-debounce)
+    // Which text is long enough is the use case's rule, tested in SearchPlacesUseCaseTest
 
     @Test
     fun `searches only after the user stops typing for 500 ms`() = runTest(testDispatcher) {
@@ -192,33 +192,11 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `two Latin letters do not search`() = runTest(testDispatcher) {
+    fun `text too short to search does not search`() = runTest(testDispatcher) {
         collectUiStates()
         viewModel.enterSearchMode()
 
         viewModel.onSearchTextChange("lo")
-        advanceUntilIdle()
-
-        assertEquals(emptyList<String>(), locationRepository.searchedQueries)
-    }
-
-    @Test
-    fun `two Chinese characters search, because many place names are only two characters`() = runTest(testDispatcher) {
-        collectUiStates()
-        viewModel.enterSearchMode()
-
-        viewModel.onSearchTextChange("台北")
-        advanceUntilIdle()
-
-        assertEquals(listOf("台北"), locationRepository.searchedQueries)
-    }
-
-    @Test
-    fun `one Chinese character does not search`() = runTest(testDispatcher) {
-        collectUiStates()
-        viewModel.enterSearchMode()
-
-        viewModel.onSearchTextChange("台")
         advanceUntilIdle()
 
         assertEquals(emptyList<String>(), locationRepository.searchedQueries)

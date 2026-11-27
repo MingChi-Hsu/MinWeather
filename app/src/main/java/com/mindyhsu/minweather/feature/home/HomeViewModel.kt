@@ -112,12 +112,8 @@ class HomeViewModel @Inject constructor(
             .launchIn(viewModelScope)
     }
 
+    // Text too short to search comes back as no places, which also clears the results
     private suspend fun search(text: String) {
-        if (!searchPlaces.canSearch(text)) {
-            _searchResults.value = emptyList()
-            return
-        }
-
         _isSearching.value = true
         try {
             when (val result = searchPlaces(text)) {
