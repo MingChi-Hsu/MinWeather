@@ -1,10 +1,10 @@
 package com.mindyhsu.minweather.di
 
 import com.mindyhsu.minweather.data.remote.LocationDataSource
-import com.mindyhsu.minweather.data.repository.WeatherRepository
+import com.mindyhsu.minweather.domain.repository.WeatherRepository
 import com.mindyhsu.minweather.data.repository.WeatherRepositoryImpl
 import com.mindyhsu.minweather.data.remote.WeatherRemoteDataSource
-import com.mindyhsu.minweather.data.repository.LocationRepository
+import com.mindyhsu.minweather.domain.repository.LocationRepository
 import com.mindyhsu.minweather.data.repository.LocationRepositoryImpl
 import dagger.Module
 import dagger.Provides

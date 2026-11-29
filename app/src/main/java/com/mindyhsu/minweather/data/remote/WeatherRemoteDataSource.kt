@@ -1,7 +1,7 @@
 package com.mindyhsu.minweather.data.remote
 
-import com.mindyhsu.minweather.model.weather.CurrentWeather
-import com.mindyhsu.minweather.model.weather.Forecast
+import com.mindyhsu.minweather.data.remote.dto.CurrentWeather
+import com.mindyhsu.minweather.data.remote.dto.Forecast
 
 interface WeatherRemoteDataSource {
     suspend fun fetchCurrentWeather(latitude: String, longitude: String): CurrentWeather

@@ -17,7 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.mindyhsu.minweather.R
-import com.mindyhsu.minweather.model.geo.LocationInfo
+import com.mindyhsu.minweather.domain.model.Place
 import com.mindyhsu.minweather.feature.search.SearchScreen
 import com.mindyhsu.minweather.feature.search.SearchUiState
 import com.mindyhsu.minweather.feature.weather.WeatherScreen
@@ -34,7 +34,7 @@ fun HomeScreen(
     searchUiState: SearchUiState,
     onSearchTextChange: (String) -> Unit,
     onExitSearchMode: () -> Unit,
-    onSearchResultClick: (LocationInfo) -> Unit
+    onSearchResultClick: (Place) -> Unit
 ) {
 
     // Using Scaffold now to prepare for future layout expansion.

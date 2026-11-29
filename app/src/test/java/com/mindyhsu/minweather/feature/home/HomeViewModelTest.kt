@@ -1,10 +1,14 @@
 package com.mindyhsu.minweather.feature.home
 
 import com.mindyhsu.minweather.R
-import com.mindyhsu.minweather.data.repository.FakeLocationRepository
-import com.mindyhsu.minweather.data.repository.FakeWeatherRepository
-import com.mindyhsu.minweather.model.Result
-import com.mindyhsu.minweather.model.geo.LocationInfo
+import com.mindyhsu.minweather.domain.model.Coordinates
+import com.mindyhsu.minweather.domain.model.Place
+import com.mindyhsu.minweather.domain.model.Result
+import com.mindyhsu.minweather.domain.usecase.GetCurrentLocationWeatherUseCase
+import com.mindyhsu.minweather.domain.usecase.GetWeatherUseCase
+import com.mindyhsu.minweather.domain.usecase.SearchPlacesUseCase
+import com.mindyhsu.minweather.fake.FakeLocationRepository
+import com.mindyhsu.minweather.fake.FakeWeatherRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -43,7 +47,13 @@ class HomeViewModelTest {
         Dispatchers.setMain(testDispatcher)
         weatherRepository = FakeWeatherRepository()
         locationRepository = FakeLocationRepository()
-        viewModel = HomeViewModel(weatherRepository, locationRepository)
+        // Real use cases on top of fake repositories, so the tests cover the whole flow below the ViewModel
+        val getWeather = GetWeatherUseCase(weatherRepository)
+        viewModel = HomeViewModel(
+            getCurrentLocationWeather = GetCurrentLocationWeatherUseCase(locationRepository, getWeather),
+            getWeather = getWeather,
+            searchPlaces = SearchPlacesUseCase(locationRepository)
+        )
     }
 
     @After
@@ -76,7 +86,7 @@ class HomeViewModelTest {
         viewModel.handlePermissionResult(isGranted = true)
         advanceUntilIdle()
 
-        assertEquals(1, weatherRepository.currentWeatherCalls)
+        assertEquals(1, weatherRepository.currentConditionsCalls)
     }
 
     @Test
@@ -103,7 +113,7 @@ class HomeViewModelTest {
 
     @Test
     fun `failing to load weather leaves no weather data`() = runTest(testDispatcher) {
-        weatherRepository.currentWeatherResult = Result.Error(Exception("Network error"))
+        weatherRepository.currentConditionsResult = Result.Error(Exception("Network error"))
         collectUiStates()
 
         viewModel.handlePermissionResult(isGranted = true)
@@ -117,8 +127,8 @@ class HomeViewModelTest {
     // --- Search results ---
 
     @Test
-    fun `picking a search result shows its name instead of the API city name`() = runTest(testDispatcher) {
-        weatherRepository.currentWeatherResult = Result.Success(FakeWeatherRepository.currentWeather(name = "Song"))
+    fun `picking a search result shows its name instead of the weather's city name`() = runTest(testDispatcher) {
+        weatherRepository.currentConditionsResult = Result.Success(FakeWeatherRepository.currentConditions(cityName = "Song"))
         collectUiStates()
         viewModel.enterSearchMode()
 
@@ -141,7 +151,7 @@ class HomeViewModelTest {
     }
 
     // --- Search typing ---
-    // These describe the behaviour we want, not the behaviour today (fix/search-debounce)
+    // Which text is long enough is the use case's rule, tested in SearchPlacesUseCaseTest
 
     @Test
     fun `searches only after the user stops typing for 500 ms`() = runTest(testDispatcher) {
@@ -182,33 +192,11 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `two Latin letters do not search`() = runTest(testDispatcher) {
+    fun `text too short to search does not search`() = runTest(testDispatcher) {
         collectUiStates()
         viewModel.enterSearchMode()
 
         viewModel.onSearchTextChange("lo")
-        advanceUntilIdle()
-
-        assertEquals(emptyList<String>(), locationRepository.searchedQueries)
-    }
-
-    @Test
-    fun `two Chinese characters search, because many place names are only two characters`() = runTest(testDispatcher) {
-        collectUiStates()
-        viewModel.enterSearchMode()
-
-        viewModel.onSearchTextChange("台北")
-        advanceUntilIdle()
-
-        assertEquals(listOf("台北"), locationRepository.searchedQueries)
-    }
-
-    @Test
-    fun `one Chinese character does not search`() = runTest(testDispatcher) {
-        collectUiStates()
-        viewModel.enterSearchMode()
-
-        viewModel.onSearchTextChange("台")
         advanceUntilIdle()
 
         assertEquals(emptyList<String>(), locationRepository.searchedQueries)
@@ -226,7 +214,7 @@ class HomeViewModelTest {
         viewModel.onSearchTextChange("lo")
         advanceUntilIdle()
 
-        assertEquals(emptyList<LocationInfo>(), viewModel.searchUiState.value.results)
+        assertEquals(emptyList<Place>(), viewModel.searchUiState.value.results)
     }
 
     @Test
@@ -251,7 +239,7 @@ class HomeViewModelTest {
     }
 
     private fun place(name: String, country: String) =
-        LocationInfo(name = name, lat = 0.0, lon = 0.0, country = country)
+        Place(name = name, country = country, coordinates = Coordinates(latitude = 0.0, longitude = 0.0))
 
     private companion object {
         const val SEARCH_DEBOUNCE_MS = 500L

@@ -37,10 +37,8 @@ import androidx.compose.ui.text.style.TextAlign
 import coil.compose.AsyncImage
 import com.mindyhsu.minweather.R
 import com.mindyhsu.minweather.common.NetworkConstants
-import com.mindyhsu.minweather.model.weather.Forecast24HUiModel
-import com.mindyhsu.minweather.model.weather.WeatherUiModel
 import com.mindyhsu.minweather.utils.DateTimeFormats
-import com.mindyhsu.minweather.utils.toCelsiusString
+import com.mindyhsu.minweather.utils.toTemperatureString
 import com.mindyhsu.minweather.utils.toPercentage
 
 @Composable
@@ -74,17 +72,17 @@ fun WeatherScreen(
         item {
             WeatherSummary(
                 iconUrl = data.getIconUrl(),
-                description = data.currentWeather.weather.firstOrNull()?.description
+                description = data.current.description
                     ?: stringResource(id = R.string.placeholder),
                 temp = stringResource(
                     id = R.string.temp_with_feels_like,
-                    data.currentWeather.main.temp.toCelsiusString(),
-                    data.currentWeather.main.feelsLike.toCelsiusString()
+                    data.current.temperature.toTemperatureString(),
+                    data.current.feelsLike.toTemperatureString()
                 ),
                 highLowTemp = stringResource(
                     id = R.string.temp_high_low,
-                    data.currentWeather.main.tempMax.toCelsiusString(),
-                    data.currentWeather.main.tempMin.toCelsiusString()
+                    data.current.maxTemperature.toTemperatureString(),
+                    data.current.minTemperature.toTemperatureString()
                 )
             )
         }
@@ -102,14 +100,14 @@ fun WeatherScreen(
                 StatCard(
                     modifier = Modifier.weight(1f),
                     title = stringResource(id = R.string.humidity),
-                    content = data.currentWeather.main.humidity?.let {
+                    content = data.current.humidityPercent?.let {
                         stringResource(id = R.string.percentage, it.toString())
                     } ?: stringResource(id = R.string.placeholder)
                 )
                 StatCard(
                     modifier = Modifier.weight(1f),
                     title = stringResource(id = R.string.pop),
-                    content = data.forecast.list.firstOrNull()?.pop?.toPercentage()
+                    content = data.getPrecipitationChance()?.toPercentage()
                         ?: stringResource(id = R.string.placeholder)
                 )
             }
@@ -128,14 +126,14 @@ fun WeatherScreen(
                 StatCard(
                     modifier = Modifier.weight(1f),
                     title = stringResource(id = R.string.wind_speed),
-                    content = data.currentWeather.wind?.speed?.let {
+                    content = data.current.windSpeedMetresPerSecond?.let {
                         stringResource(id = R.string.meter_per_sec, it.toString())
                     } ?: stringResource(id = R.string.placeholder)
                 )
                 StatCard(
                     modifier = Modifier.weight(1f),
                     title = stringResource(id = R.string.visibility),
-                    content = data.currentWeather.visibility?.let {
+                    content = data.current.visibilityMetres?.let {
                         stringResource(id = R.string.meter, it.toString())
                     } ?: stringResource(id = R.string.placeholder)
                 )
@@ -167,7 +165,7 @@ fun WeatherScreen(
             )
         }
 
-        // --- Next 24H Forecast (every 3 hours) ---
+        // --- Next 24H Forecast ---
         item { HourlyForecastRow(items = data.getNext24HForecast(locale)) }
 
         item {
