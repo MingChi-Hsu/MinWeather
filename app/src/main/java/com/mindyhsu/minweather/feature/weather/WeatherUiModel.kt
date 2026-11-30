@@ -1,6 +1,7 @@
 package com.mindyhsu.minweather.feature.weather
 
 import com.mindyhsu.minweather.domain.model.CurrentConditions
+import com.mindyhsu.minweather.domain.model.Place
 import com.mindyhsu.minweather.domain.model.WeatherReport
 import com.mindyhsu.minweather.utils.DateTimeFormats
 import com.mindyhsu.minweather.utils.toTemperatureString
@@ -12,9 +13,9 @@ import kotlin.math.abs
 
 data class WeatherUiModel(
     val report: WeatherReport,
-    // Name of the place the user picked in search. The weather's own city name is the nearest city
+    // The place the user picked in search. The weather's own city name is the nearest city
     // to the coordinates, which can differ from the place the user chose
-    val selectedLocationName: String? = null
+    val selectedPlace: Place? = null
 ) {
     val current: CurrentConditions get() = report.current
 
@@ -24,10 +25,12 @@ data class WeatherUiModel(
 
     fun getNow() = current.time.toLocalDateTime()
 
-    fun getLocationName(): String =
-        selectedLocationName ?: listOfNotNull(current.cityName, current.country)
-            .filter { it.isNotBlank() }
-            .joinToString(", ")
+    // Takes the locale from the screen, so the name follows the device language as soon as it changes
+    fun getLocationName(locale: Locale): String {
+        val parts = selectedPlace?.let { listOfNotNull(it.localizedName(locale), it.country) }
+            ?: listOfNotNull(current.cityName, current.country)
+        return parts.filter { it.isNotBlank() }.joinToString(", ")
+    }
 
     fun getSunriseDateTime() = current.sunrise?.toLocalDateTime()
 

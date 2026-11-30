@@ -60,7 +60,7 @@ fun WeatherScreen(
     ) {
         item {
             LocationHeader(
-                location = data.getLocationName()
+                location = data.getLocationName(locale)
                     .ifEmpty { stringResource(id = R.string.placeholder) },
                 dateTime = data.getNow()
                     .format(DateTimeFormats.dateTime(locale))
