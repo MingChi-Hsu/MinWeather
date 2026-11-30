@@ -14,9 +14,14 @@ data class Place(
     val country: String? = null,
     val coordinates: Coordinates
 ) {
-    fun displayName() = listOfNotNull(name, state, country).joinToString(", ")
+    fun displayName(locale: Locale) =
+        listOfNotNull(localizedName(locale), state, country).joinToString(", ")
 
-    // TODO(fix/local-place-name): use the name in the app's language. Returns the default name for now,
-    // so the failing tests compile
-    fun localizedName(locale: Locale): String = name
+    // The name in the device language, like dates and times; there is no Chinese
+    // name for Simplified or Traditional, so both use "zh"
+    fun localizedName(locale: Locale): String {
+        // toLanguageTag() gives current codes (e.g. "he"), while language can give old ones (e.g. "iw")
+        val language = locale.toLanguageTag().substringBefore("-")
+        return localNames[language]?.takeIf { it.isNotBlank() } ?: name
+    }
 }

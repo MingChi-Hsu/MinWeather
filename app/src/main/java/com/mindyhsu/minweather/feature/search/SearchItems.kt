@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.dimensionResource
 import com.mindyhsu.minweather.R
 import com.mindyhsu.minweather.domain.model.Place
@@ -26,7 +27,7 @@ fun SearchItems(
     ) {
         items(items) { location ->
             Text(
-                text = location.displayName(),
+                text = location.displayName(LocalConfiguration.current.locales[0]),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = dimensionResource(R.dimen.spacing_xs))
