@@ -1,7 +1,9 @@
 # MinWeather
 [![CI](https://github.com/MingChi-Hsu/MinWeather/actions/workflows/ci.yml/badge.svg)](https://github.com/MingChi-Hsu/MinWeather/actions/workflows/ci.yml) ![](https://img.shields.io/badge/Platform-Android-green) ![](https://img.shields.io/badge/Language-Kotlin-purple)
 
-MinWeather is a side project built with Jetpack Compose to demonstrate modern Android development practices. It follows the MVVM + Repository Pattern, ensuring a clean architecture with clear separation and maintainability. The app also integrates essential Android tools, including Hilt for dependency injection, Retrofit and Kotlinx Serialization for API and data handling. 
+<a href="https://play.google.com/store/apps/details?id=com.mindyhsu.minweather"><img alt="Get it on Google Play" src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" width="200"/></a>
+
+MinWeather is a side project built with Jetpack Compose to demonstrate modern Android development practices. It follows MVVM and Clean Architecture, with separate UI, domain and data layers. The app also integrates essential Android tools, including Hilt for dependency injection, Retrofit and Kotlinx Serialization for API and data handling. 
 
 ## Features
 ### Current Location Weather
@@ -30,10 +32,12 @@ MinWeather is a side project built with Jetpack Compose to demonstrate modern An
 ### Localisation
 - App text and weather descriptions in English and Traditional Chinese; other languages fall back to English
 - Dates and times follow the device's language and region (e.g. 13/11 in the UK, 11/13 in the US)
+- Place names follow the device's language where available (e.g. 雷丁 for Reading in Chinese)
 
 ## Technical Highlights
 ### Architecture
 - Used **MVVM** and the **Repository Pattern** for clear separation of concerns
+- Followed **Clean Architecture**: **use cases** and domain models in a domain layer, with repository interfaces implemented by the data layer
 - Managed UI state with **ViewModel** and **StateFlow**
 - Implemented dependency injection with **Hilt**
 
