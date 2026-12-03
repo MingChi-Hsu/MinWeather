@@ -25,7 +25,6 @@ fun HomeRoute(
             Manifest.permission.ACCESS_COARSE_LOCATION,
             Manifest.permission.ACCESS_FINE_LOCATION
         ),
-        // Only called once the request has a result, so "not requested yet" is never treated as denied
         onPermissionsResult = { result ->
             viewModel.handlePermissionResult(isGranted = result.values.any { it })
         }
@@ -61,6 +60,7 @@ fun HomeRoute(
         searchUiState = searchUiState,
         onSearchTextChange = viewModel::onSearchTextChange,
         onExitSearchMode = viewModel::exitSearchMode,
-        onSearchResultClick = viewModel::onResultClick
+        onSearchResultClick = viewModel::onResultClick,
+        onRetry = viewModel::retry
     )
 }

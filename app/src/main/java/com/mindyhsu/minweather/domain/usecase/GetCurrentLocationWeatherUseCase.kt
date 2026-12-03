@@ -3,29 +3,40 @@ package com.mindyhsu.minweather.domain.usecase
 import com.mindyhsu.minweather.domain.model.Result
 import com.mindyhsu.minweather.domain.model.WeatherReport
 import com.mindyhsu.minweather.domain.repository.LocationRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
-/**
- * Gets the device's location, then the weather there. The two failures are kept apart,
- * because the screen shows a message only when the location is unavailable.
- */
 class GetCurrentLocationWeatherUseCase @Inject constructor(
     private val locationRepository: LocationRepository,
     private val getWeather: GetWeatherUseCase
 ) {
-    suspend operator fun invoke(): CurrentLocationWeather {
-        val location = locationRepository.getCurrentLocation()
-        if (location !is Result.Success) return CurrentLocationWeather.LocationUnavailable
+    operator fun invoke(): Flow<CurrentLocationWeather> = flow {
+        emit(CurrentLocationWeather.Loading)
 
-        return when (val weather = getWeather(location.data)) {
-            is Result.Success -> CurrentLocationWeather.Success(weather.data)
-            else -> CurrentLocationWeather.WeatherUnavailable
+        val location = locationRepository.getCurrentLocation()
+        if (location !is Result.Success) {
+            emit(CurrentLocationWeather.LocationUnavailable)
+            return@flow
         }
+
+        emitAll(
+            getWeather(location.data).map { update ->
+                when (update) {
+                    WeatherUpdate.Loading -> CurrentLocationWeather.Loading
+                    is WeatherUpdate.Available -> CurrentLocationWeather.Available(update.report)
+                    WeatherUpdate.Unavailable -> CurrentLocationWeather.WeatherUnavailable
+                }
+            }
+        )
     }
 }
 
 sealed interface CurrentLocationWeather {
-    data class Success(val report: WeatherReport) : CurrentLocationWeather
+    data object Loading : CurrentLocationWeather
+    data class Available(val report: WeatherReport) : CurrentLocationWeather
     data object LocationUnavailable : CurrentLocationWeather
     data object WeatherUnavailable : CurrentLocationWeather
 }

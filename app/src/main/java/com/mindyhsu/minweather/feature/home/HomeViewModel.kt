@@ -3,13 +3,14 @@ package com.mindyhsu.minweather.feature.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mindyhsu.minweather.R
-import com.mindyhsu.minweather.domain.model.Coordinates
 import com.mindyhsu.minweather.domain.model.Place
 import com.mindyhsu.minweather.domain.model.Result
 import com.mindyhsu.minweather.domain.usecase.CurrentLocationWeather
 import com.mindyhsu.minweather.domain.usecase.GetCurrentLocationWeatherUseCase
 import com.mindyhsu.minweather.domain.usecase.GetWeatherUseCase
 import com.mindyhsu.minweather.domain.usecase.SearchPlacesUseCase
+import com.mindyhsu.minweather.domain.usecase.WeatherUpdate
+import com.mindyhsu.minweather.domain.repository.RecentPlaceRepository
 import com.mindyhsu.minweather.feature.search.SEARCH_DEBOUNCE_MS
 import com.mindyhsu.minweather.feature.search.SearchUiState
 import com.mindyhsu.minweather.utils.emptyString
@@ -18,6 +19,7 @@ import com.mindyhsu.minweather.feature.weather.WeatherUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -30,7 +32,6 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
@@ -40,7 +41,8 @@ import kotlin.time.Duration.Companion.milliseconds
 class HomeViewModel @Inject constructor(
     private val getCurrentLocationWeather: GetCurrentLocationWeatherUseCase,
     private val getWeather: GetWeatherUseCase,
-    private val searchPlaces: SearchPlacesUseCase
+    private val searchPlaces: SearchPlacesUseCase,
+    private val recentPlaceRepository: RecentPlaceRepository
 ) : ViewModel() {
 
     private val _isSearchMode = MutableStateFlow(false)
@@ -50,17 +52,23 @@ class HomeViewModel @Inject constructor(
     private val _weatherUiModel = MutableStateFlow<WeatherUiModel?>(null)
     private val _locationDesRes = MutableStateFlow<Int?>(null)
     private val _isLoading = MutableStateFlow(false)
+    private val _isWeatherUnavailable = MutableStateFlow(false)
+
+    private var lastWeatherRequest: WeatherRequest? = null
+    private var weatherJob: Job? = null
 
     val weatherUiState: StateFlow<WeatherUiState> =
         combine(
             _weatherUiModel,
             _locationDesRes,
-            _isLoading
-        ) { data, desRes, isLoading ->
+            _isLoading,
+            _isWeatherUnavailable
+        ) { data, desRes, isLoading, isWeatherUnavailable ->
             WeatherUiState(
                 data = data,
                 locationDesRes = desRes,
-                isLoading = isLoading
+                isLoading = isLoading,
+                isWeatherUnavailable = isWeatherUnavailable
             )
         }.stateIn(
             scope = viewModelScope,
@@ -72,14 +80,13 @@ class HomeViewModel @Inject constructor(
     private val _searchQuery = MutableStateFlow(emptyString())
     private val _isSearching = MutableStateFlow(false)
     private val _searchResults = MutableStateFlow<List<Place>>(emptyList())
-    private val _recentLocations = MutableStateFlow<List<Place>>(emptyList())
 
     val searchUiState: StateFlow<SearchUiState> =
         combine(
             _searchQuery,
             _isSearching,
             _searchResults,
-            _recentLocations
+            recentPlaceRepository.observeRecentPlaces()
         ) { query, searching, results, recent ->
             SearchUiState(
                 query = query,
@@ -143,40 +150,62 @@ class HomeViewModel @Inject constructor(
     fun handlePermissionResult(isGranted: Boolean) {
         Timber.d("[handlePermissionResult] isGranted=$isGranted, data=${_weatherUiModel.value != null}, loading=${_isLoading.value}")
         if (isGranted) {
-            // Called on every ON_START, so skip if weather is already shown (e.g. a searched city) or loading
-            if (_weatherUiModel.value != null || _isLoading.value) return
+            // Called on every ON_START, so skip if weather is already shown (e.g. a searched city),
+            // loading, or failed with a retry button on screen
+            if (_weatherUiModel.value != null || _isLoading.value || _isWeatherUnavailable.value) return
             _locationDesRes.value = null
-            loadCurrentLocationWeather()
+            loadWeather(WeatherRequest.CurrentLocation)
         } else {
             _locationDesRes.value = R.string.location_status_unable
         }
     }
 
-    private fun loadCurrentLocationWeather() {
-        viewModelScope.launch {
-            _isLoading.value = true
+    fun retry() {
+        lastWeatherRequest?.let { loadWeather(it) }
+    }
 
-            when (val result = getCurrentLocationWeather()) {
-                is CurrentLocationWeather.Success -> _weatherUiModel.value = WeatherUiModel(result.report)
-                CurrentLocationWeather.LocationUnavailable -> _locationDesRes.value = R.string.location_status_unable
-                CurrentLocationWeather.WeatherUnavailable -> Timber.d("[HomeViewModel] current location weather unavailable")
+    // Never completes: the screen follows the saved weather until the next request cancels it
+    private fun loadWeather(request: WeatherRequest) {
+        lastWeatherRequest = request
+        weatherJob?.cancel()
+        _isWeatherUnavailable.value = false
+        _isLoading.value = true
+
+        weatherJob = viewModelScope.launch {
+            when (request) {
+                WeatherRequest.CurrentLocation -> getCurrentLocationWeather().collect { result ->
+                    when (result) {
+                        CurrentLocationWeather.Loading -> _isLoading.value = true
+                        is CurrentLocationWeather.Available -> showWeather(WeatherUiModel(result.report))
+                        CurrentLocationWeather.WeatherUnavailable -> showWeatherUnavailable()
+                        CurrentLocationWeather.LocationUnavailable -> {
+                            _isLoading.value = false
+                            _locationDesRes.value = R.string.location_status_unable
+                        }
+                    }
+                }
+
+                is WeatherRequest.SelectedPlace -> getWeather(request.place.coordinates).collect { update ->
+                    when (update) {
+                        WeatherUpdate.Loading -> _isLoading.value = true
+                        is WeatherUpdate.Available -> showWeather(WeatherUiModel(update.report, request.place))
+                        WeatherUpdate.Unavailable -> showWeatherUnavailable()
+                    }
+                }
             }
-
-            _isLoading.value = false
         }
     }
 
-    private fun loadWeather(coordinates: Coordinates, selectedPlace: Place) {
-        viewModelScope.launch {
-            _isLoading.value = true
+    private fun showWeather(uiModel: WeatherUiModel) {
+        _weatherUiModel.value = uiModel
+        _isLoading.value = false
+    }
 
-            when (val result = getWeather(coordinates)) {
-                is Result.Success -> _weatherUiModel.value = WeatherUiModel(result.data, selectedPlace)
-                else -> Timber.d("[HomeViewModel] weather unavailable")
-            }
-
-            _isLoading.value = false
-        }
+    // Clears the previous place's weather, so it is not mistaken for the place that failed
+    private fun showWeatherUnavailable() {
+        _weatherUiModel.value = null
+        _isLoading.value = false
+        _isWeatherUnavailable.value = true
     }
 
     fun onSearchTextChange(text: String) {
@@ -187,21 +216,13 @@ class HomeViewModel @Inject constructor(
     }
 
     fun onResultClick(item: Place) {
-        addRecent(item)
-        loadWeather(
-            coordinates = item.coordinates,
-            selectedPlace = item
-        )
+        viewModelScope.launch { recentPlaceRepository.addRecentPlace(item) }
+        loadWeather(WeatherRequest.SelectedPlace(item))
         exitSearchMode()
     }
 
-    // TODO: Implement room database to store recent searches
-    private fun addRecent(location: Place) {
-        _recentLocations.update {
-            val list = it.toMutableList()
-            list.remove(location)
-            list.add(0, location)
-            list.take(5)
-        }
+    private sealed interface WeatherRequest {
+        data object CurrentLocation : WeatherRequest
+        data class SelectedPlace(val place: Place) : WeatherRequest
     }
 }

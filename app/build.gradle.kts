@@ -97,6 +97,11 @@ android {
     }
 }
 
+ksp {
+    // Lets later migrations be checked against each version's schema
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
 
     implementation(libs.androidx.core.ktx)
@@ -119,7 +124,12 @@ dependencies {
     implementation(libs.play.services.location)
     implementation(libs.timber)
     implementation(libs.accompanist.permissions)
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
+    ksp(libs.room.compiler)
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
     testImplementation(libs.hilt.testing)
     testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.androidx.junit)

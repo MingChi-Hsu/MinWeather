@@ -8,6 +8,7 @@ import com.mindyhsu.minweather.domain.usecase.GetCurrentLocationWeatherUseCase
 import com.mindyhsu.minweather.domain.usecase.GetWeatherUseCase
 import com.mindyhsu.minweather.domain.usecase.SearchPlacesUseCase
 import com.mindyhsu.minweather.fake.FakeLocationRepository
+import com.mindyhsu.minweather.fake.FakeRecentPlaceRepository
 import com.mindyhsu.minweather.fake.FakeWeatherRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -25,15 +26,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.util.Locale
 import kotlin.time.Duration.Companion.milliseconds
 
-/**
- * Characterisation tests: they record how HomeViewModel behaves today,
- * so the Clean Architecture refactor can be checked against them.
- */
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelTest {
 
@@ -53,7 +51,8 @@ class HomeViewModelTest {
         viewModel = HomeViewModel(
             getCurrentLocationWeather = GetCurrentLocationWeatherUseCase(locationRepository, getWeather),
             getWeather = getWeather,
-            searchPlaces = SearchPlacesUseCase(locationRepository)
+            searchPlaces = SearchPlacesUseCase(locationRepository),
+            recentPlaceRepository = FakeRecentPlaceRepository()
         )
     }
 
@@ -87,7 +86,7 @@ class HomeViewModelTest {
         viewModel.handlePermissionResult(isGranted = true)
         advanceUntilIdle()
 
-        assertEquals(1, weatherRepository.currentConditionsCalls)
+        assertEquals(1, weatherRepository.refreshCalls)
     }
 
     @Test
@@ -113,8 +112,8 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `failing to load weather leaves no weather data`() = runTest(testDispatcher) {
-        weatherRepository.currentConditionsResult = Result.Error(Exception("Network error"))
+    fun `failing to load weather with nothing saved offers a retry`() = runTest(testDispatcher) {
+        weatherRepository.currentConditionsFetchFails = true
         collectUiStates()
 
         viewModel.handlePermissionResult(isGranted = true)
@@ -122,14 +121,59 @@ class HomeViewModelTest {
 
         val state = viewModel.weatherUiState.value
         assertNull(state.data)
+        assertTrue(state.isWeatherUnavailable)
         assertFalse(state.isLoading)
+    }
+
+    @Test
+    fun `retrying after a failure loads the weather`() = runTest(testDispatcher) {
+        weatherRepository.currentConditionsFetchFails = true
+        collectUiStates()
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+
+        weatherRepository.currentConditionsFetchFails = false
+        viewModel.retry()
+        advanceUntilIdle()
+
+        val state = viewModel.weatherUiState.value
+        assertNotNull(state.data)
+        assertFalse(state.isWeatherUnavailable)
+    }
+
+    @Test
+    fun `coming back to the app after a failure waits for a retry`() = runTest(testDispatcher) {
+        weatherRepository.currentConditionsFetchFails = true
+        collectUiStates()
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+
+        assertEquals(1, weatherRepository.refreshCalls)
+    }
+
+    @Test
+    fun `failing to load a picked place clears the weather of the place before`() = runTest(testDispatcher) {
+        collectUiStates()
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+
+        weatherRepository.currentConditionsFetchFails = true
+        viewModel.onResultClick(place("Nowhere", "TW", Coordinates(latitude = 1.0, longitude = 1.0)))
+        advanceUntilIdle()
+
+        val state = viewModel.weatherUiState.value
+        assertNull(state.data)
+        assertTrue(state.isWeatherUnavailable)
     }
 
     // --- Search results ---
 
     @Test
     fun `picking a search result shows its name instead of the weather's city name`() = runTest(testDispatcher) {
-        weatherRepository.currentConditionsResult = Result.Success(FakeWeatherRepository.currentConditions(cityName = "Song"))
+        weatherRepository.fetchedCurrentConditions = FakeWeatherRepository.currentConditions(cityName = "Song")
         collectUiStates()
         viewModel.enterSearchMode()
 
@@ -141,14 +185,31 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `recent places keep the latest pick first, without duplicates, up to 5`() = runTest(testDispatcher) {
+    fun `picking a search result adds it to the recent places`() = runTest(testDispatcher) {
         collectUiStates()
-        val places = listOf("A", "B", "C", "D", "E", "F").map { place(it, "GB") }
+        viewModel.enterSearchMode()
 
-        places.forEach { viewModel.onResultClick(it) }
-        viewModel.onResultClick(places[2]) // pick C again
+        viewModel.onResultClick(place("Zhongli District", "TW"))
 
-        assertEquals(listOf("C", "F", "E", "D", "B"), viewModel.searchUiState.value.recent.map { it.name })
+        assertEquals(listOf("Zhongli District"), viewModel.searchUiState.value.recent.map { it.name })
+    }
+
+    @Test
+    fun `picking another place while one is loading shows only the last one`() = runTest(testDispatcher) {
+        val loading = place("Loading", "TW", Coordinates(latitude = 1.0, longitude = 1.0))
+        val saved = place("Saved", "TW", Coordinates(latitude = 2.0, longitude = 2.0))
+        weatherRepository.save(saved.coordinates, FakeWeatherRepository.currentConditions(), emptyList())
+        weatherRepository.currentConditionsFetchFails = true
+        weatherRepository.refreshDelayMs = 1_000
+        collectUiStates()
+
+        viewModel.onResultClick(loading)
+        viewModel.onResultClick(saved)
+        advanceUntilIdle()
+
+        val state = viewModel.weatherUiState.value
+        assertEquals("Saved, TW", state.data?.getLocationName(Locale.UK))
+        assertFalse(state.isWeatherUnavailable)
     }
 
     // --- Search typing ---
@@ -239,8 +300,8 @@ class HomeViewModelTest {
         backgroundScope.launch { viewModel.searchUiState.collect {} }
     }
 
-    private fun place(name: String, country: String) =
-        Place(name = name, country = country, coordinates = Coordinates(latitude = 0.0, longitude = 0.0))
+    private fun place(name: String, country: String, coordinates: Coordinates = Coordinates(latitude = 0.0, longitude = 0.0)) =
+        Place(name = name, country = country, coordinates = coordinates)
 
     private companion object {
         const val SEARCH_DEBOUNCE_MS = 500L

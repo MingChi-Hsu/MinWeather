@@ -34,7 +34,8 @@ fun HomeScreen(
     searchUiState: SearchUiState,
     onSearchTextChange: (String) -> Unit,
     onExitSearchMode: () -> Unit,
-    onSearchResultClick: (Place) -> Unit
+    onSearchResultClick: (Place) -> Unit,
+    onRetry: () -> Unit
 ) {
 
     // Using Scaffold now to prepare for future layout expansion.
@@ -78,6 +79,14 @@ fun HomeScreen(
                                 WeatherScreen(
                                     modifier = Modifier.fillMaxSize(),
                                     data = weatherUiState.data
+                                )
+                            }
+
+                            weatherUiState.isWeatherUnavailable -> {
+                                EmptyState(
+                                    message = stringResource(id = R.string.weather_unavailable),
+                                    actionLabel = stringResource(id = R.string.retry),
+                                    onAction = onRetry
                                 )
                             }
 

@@ -3,11 +3,18 @@ package com.mindyhsu.minweather.domain.usecase
 import com.mindyhsu.minweather.domain.model.Result
 import com.mindyhsu.minweather.fake.FakeLocationRepository
 import com.mindyhsu.minweather.fake.FakeWeatherRepository
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class GetCurrentLocationWeatherUseCaseTest {
 
     private val locationRepository = FakeLocationRepository()
@@ -16,32 +23,36 @@ class GetCurrentLocationWeatherUseCaseTest {
 
     @Test
     fun `returns the weather at the current location`() = runTest {
-        val result = useCase()
+        val results = collectResults()
+        advanceUntilIdle()
 
-        assertTrue(result is CurrentLocationWeather.Success)
+        assertTrue(results.last() is CurrentLocationWeather.Available)
     }
 
     @Test
     fun `reports the location as unavailable and does not ask for weather`() = runTest {
         locationRepository.currentLocationResult = Result.Fail("Location is null")
 
-        val result = useCase()
+        val results = collectResults()
+        advanceUntilIdle()
 
-        assertEquals(CurrentLocationWeather.LocationUnavailable, result)
-        assertEquals(0, weatherRepository.currentConditionsCalls)
+        assertEquals(listOf(CurrentLocationWeather.Loading, CurrentLocationWeather.LocationUnavailable), results)
+        assertEquals(0, weatherRepository.refreshCalls)
     }
 
     @Test
-    fun `reports the weather as unavailable when the current conditions fail`() = runTest {
-        weatherRepository.currentConditionsResult = Result.Error(Exception("Network error"))
+    fun `reports the weather as unavailable when it cannot be loaded`() = runTest {
+        weatherRepository.currentConditionsFetchFails = true
 
-        assertEquals(CurrentLocationWeather.WeatherUnavailable, useCase())
+        val results = collectResults()
+        advanceUntilIdle()
+
+        assertEquals(CurrentLocationWeather.WeatherUnavailable, results.last())
     }
 
-    @Test
-    fun `reports the weather as unavailable when the forecast fails`() = runTest {
-        weatherRepository.forecastResult = Result.Error(Exception("Network error"))
-
-        assertEquals(CurrentLocationWeather.WeatherUnavailable, useCase())
+    private fun TestScope.collectResults(): List<CurrentLocationWeather> {
+        val results = mutableListOf<CurrentLocationWeather>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { useCase().toList(results) }
+        return results
     }
 }
