@@ -1,0 +1,157 @@
+package com.mindyhsu.minweather.data.repository
+
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.mindyhsu.minweather.data.local.MinWeatherDatabase
+import com.mindyhsu.minweather.domain.model.Coordinates
+import com.mindyhsu.minweather.domain.model.Result
+import com.mindyhsu.minweather.fake.FakeClock
+import com.mindyhsu.minweather.data.remote.FakeWeatherRemoteDataSource
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.time.Duration
+import java.time.Instant
+
+@RunWith(RobolectricTestRunner::class)
+class WeatherRepositoryImplTest {
+
+    private lateinit var database: MinWeatherDatabase
+    private val remote = FakeWeatherRemoteDataSource()
+    private val clock = FakeClock()
+    private lateinit var repository: WeatherRepositoryImpl
+
+    @Before
+    fun setUp() {
+        database = Room.inMemoryDatabaseBuilder(
+            ApplicationProvider.getApplicationContext(),
+            MinWeatherDatabase::class.java
+        ).allowMainThreadQueries().build()
+        repository = WeatherRepositoryImpl(
+            remoteDataSource = remote,
+            cacheDao = database.weatherCacheDao(),
+            cachePolicy = WeatherCachePolicy(clock),
+            clock = clock
+        )
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    @Test
+    fun `refreshing saves the weather in degrees Celsius`() = runTest {
+        repository.refreshIfStale(TAIPEI_101)
+
+        assertEquals(20.0, repository.observeSavedCurrentConditions(TAIPEI_101).first()!!.temperature, 0.001)
+        assertEquals(2, repository.observeSavedForecast(TAIPEI_101).first()!!.size)
+    }
+
+    @Test
+    fun `weather saved for a place can be read from about 100 m away`() = runTest {
+        repository.refreshIfStale(TAIPEI_101)
+
+        assertNotNull(repository.observeSavedCurrentConditions(NEAR_TAIPEI_101).first())
+        assertNotNull(repository.observeSavedForecast(NEAR_TAIPEI_101).first())
+    }
+
+    @Test
+    fun `a failed refresh keeps the saved weather and reports the failure`() = runTest {
+        repository.refreshIfStale(TAIPEI_101)
+        clock.advanceBy(Duration.ofHours(1).plusMillis(1))
+        remote.isOffline = true
+
+        val result = repository.refreshIfStale(TAIPEI_101)
+
+        assertFalse(result is Result.Success)
+        assertNotNull(repository.observeSavedCurrentConditions(TAIPEI_101).first())
+        assertNotNull(repository.observeSavedForecast(TAIPEI_101).first())
+    }
+
+    @Test
+    fun `a new forecast replaces every slot of the old one`() = runTest {
+        repository.refreshIfStale(TAIPEI_101)
+        clock.advanceBy(Duration.ofHours(1).plusMillis(1))
+        val newSlotTime = FakeWeatherRemoteDataSource.epochSecondsAfterStart(hours = 6)
+        remote.forecast = FakeWeatherRemoteDataSource.forecast(slotTimesEpochSeconds = listOf(newSlotTime))
+
+        repository.refreshIfStale(TAIPEI_101)
+
+        val slotTimes = repository.observeSavedForecast(TAIPEI_101).first()!!.map { it.time }
+        assertEquals(listOf(Instant.ofEpochSecond(newSlotTime)), slotTimes)
+    }
+
+    @Test
+    fun `weather fetched within 10 minutes is not fetched again`() = runTest {
+        repository.refreshIfStale(TAIPEI_101)
+        clock.advanceBy(Duration.ofMinutes(10))
+        remote.currentWeather = FakeWeatherRemoteDataSource.currentWeather(tempKelvin = 303.15)
+        remote.forecast = FakeWeatherRemoteDataSource.forecast(
+            slotTimesEpochSeconds = listOf(FakeWeatherRemoteDataSource.epochSecondsAfterStart(hours = 6))
+        )
+
+        repository.refreshIfStale(TAIPEI_101)
+
+        assertEquals(20.0, repository.observeSavedCurrentConditions(TAIPEI_101).first()!!.temperature, 0.001)
+        assertEquals(2, repository.observeSavedForecast(TAIPEI_101).first()!!.size)
+    }
+
+    @Test
+    fun `after more than 10 minutes only the current conditions are fetched again`() = runTest {
+        repository.refreshIfStale(TAIPEI_101)
+        clock.advanceBy(Duration.ofMinutes(10).plusMillis(1))
+        remote.currentWeather = FakeWeatherRemoteDataSource.currentWeather(tempKelvin = 303.15)
+        remote.forecast = FakeWeatherRemoteDataSource.forecast(
+            slotTimesEpochSeconds = listOf(FakeWeatherRemoteDataSource.epochSecondsAfterStart(hours = 6))
+        )
+
+        repository.refreshIfStale(TAIPEI_101)
+
+        assertEquals(30.0, repository.observeSavedCurrentConditions(TAIPEI_101).first()!!.temperature, 0.001)
+        assertEquals(2, repository.observeSavedForecast(TAIPEI_101).first()!!.size)
+    }
+
+    @Test
+    fun `weather not updated for more than 7 days is deleted`() = runTest {
+        repository.refreshIfStale(TAIPEI_101)
+        clock.advanceBy(Duration.ofDays(7).plusMillis(1))
+
+        repository.refreshIfStale(TAICHUNG)
+
+        assertNull(repository.observeSavedCurrentConditions(TAIPEI_101).first())
+        assertNull(repository.observeSavedForecast(TAIPEI_101).first())
+        assertEquals(0, countRows("forecast_slot WHERE placeKey = '25.03,121.56'"))
+        assertNotNull(repository.observeSavedCurrentConditions(TAICHUNG).first())
+    }
+
+    @Test
+    fun `weather updated exactly 7 days ago is kept`() = runTest {
+        repository.refreshIfStale(TAIPEI_101)
+        clock.advanceBy(Duration.ofDays(7))
+
+        repository.refreshIfStale(TAICHUNG)
+
+        assertNotNull(repository.observeSavedCurrentConditions(TAIPEI_101).first())
+    }
+
+    private fun countRows(tableAndCondition: String): Int =
+        database.openHelper.readableDatabase.query("SELECT COUNT(*) FROM $tableAndCondition").use {
+            it.moveToFirst()
+            it.getInt(0)
+        }
+
+    private companion object {
+        val TAIPEI_101 = Coordinates(latitude = 25.0337, longitude = 121.5645)
+        val NEAR_TAIPEI_101 = Coordinates(latitude = 25.0345, longitude = 121.5638)
+        val TAICHUNG = Coordinates(latitude = 24.1477, longitude = 120.6736)
+    }
+}
