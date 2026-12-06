@@ -12,7 +12,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
-import com.google.accompanist.permissions.rememberMultiplePermissionsState
+import com.google.accompanist.permissions.rememberPermissionState
 
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
@@ -20,21 +20,16 @@ fun HomeRoute(
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     // --- Permissions ---
-    val permissionState = rememberMultiplePermissionsState(
-        permissions = listOf(
-            Manifest.permission.ACCESS_COARSE_LOCATION,
-            Manifest.permission.ACCESS_FINE_LOCATION
-        ),
-        onPermissionsResult = { result ->
-            viewModel.handlePermissionResult(isGranted = result.values.any { it })
-        }
+    val permissionState = rememberPermissionState(
+        permission = Manifest.permission.ACCESS_COARSE_LOCATION,
+        onPermissionResult = { isGranted -> viewModel.handlePermissionResult(isGranted = isGranted) }
     )
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_START) {
-                permissionState.launchMultiplePermissionRequest()
+                permissionState.launchPermissionRequest()
             }
         }
 

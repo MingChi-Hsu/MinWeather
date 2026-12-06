@@ -34,7 +34,7 @@ class LocationDataSourceImpl @Inject constructor(
 
             // Unlike lastLocation, getCurrentLocation still returns a location when there is no cached one
             locationClient.getCurrentLocation(
-                Priority.PRIORITY_HIGH_ACCURACY,
+                Priority.PRIORITY_BALANCED_POWER_ACCURACY,
                 cancellationTokenSource.token
             )
                 .addOnSuccessListener { location ->
