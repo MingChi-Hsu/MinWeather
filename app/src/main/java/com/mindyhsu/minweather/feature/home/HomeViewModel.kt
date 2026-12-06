@@ -172,6 +172,7 @@ class HomeViewModel @Inject constructor(
         _isLoading.value = true
 
         weatherJob = viewModelScope.launch {
+            Timber.i("[HomeViewModel] loading weather for ${request.logName}")
             when (request) {
                 WeatherRequest.CurrentLocation -> getCurrentLocationWeather().collect { result ->
                     when (result) {
@@ -221,8 +222,16 @@ class HomeViewModel @Inject constructor(
         exitSearchMode()
     }
 
+    // Logs name the kind of request only, never the place
     private sealed interface WeatherRequest {
-        data object CurrentLocation : WeatherRequest
-        data class SelectedPlace(val place: Place) : WeatherRequest
+        val logName: String
+
+        data object CurrentLocation : WeatherRequest {
+            override val logName = "the current location"
+        }
+
+        data class SelectedPlace(val place: Place) : WeatherRequest {
+            override val logName = "a selected place"
+        }
     }
 }
