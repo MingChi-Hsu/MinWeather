@@ -24,6 +24,14 @@ class CacheKeyTest {
     }
 
     @Test
+    fun `places about 20 m apart on either side of a grid line have different cache keys`() {
+        val north = Coordinates(latitude = 25.0351, longitude = 121.5645)
+        val south = Coordinates(latitude = 25.0349, longitude = 121.5645)
+
+        assertNotEquals(north.toCacheKey(), south.toCacheKey())
+    }
+
+    @Test
     fun `places just either side of the equator share a cache key`() {
         assertEquals(
             Coordinates(latitude = 0.001, longitude = 0.0).toCacheKey(),

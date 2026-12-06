@@ -67,6 +67,7 @@ class WeatherRepositoryImplTest {
     @Test
     fun `a failed refresh keeps the saved weather and reports the failure`() = runTest {
         repository.refreshIfStale(TAIPEI_101)
+        clock.advanceBy(Duration.ofHours(1).plusMillis(1))
         remote.isOffline = true
 
         val result = repository.refreshIfStale(TAIPEI_101)
@@ -79,6 +80,7 @@ class WeatherRepositoryImplTest {
     @Test
     fun `a new forecast replaces every slot of the old one`() = runTest {
         repository.refreshIfStale(TAIPEI_101)
+        clock.advanceBy(Duration.ofHours(1).plusMillis(1))
         val newSlotTime = FakeWeatherRemoteDataSource.epochSecondsAfterStart(hours = 6)
         remote.forecast = FakeWeatherRemoteDataSource.forecast(slotTimesEpochSeconds = listOf(newSlotTime))
 
@@ -86,6 +88,36 @@ class WeatherRepositoryImplTest {
 
         val slotTimes = repository.observeSavedForecast(TAIPEI_101).first()!!.map { it.time }
         assertEquals(listOf(Instant.ofEpochSecond(newSlotTime)), slotTimes)
+    }
+
+    @Test
+    fun `weather fetched within 10 minutes is not fetched again`() = runTest {
+        repository.refreshIfStale(TAIPEI_101)
+        clock.advanceBy(Duration.ofMinutes(10))
+        remote.currentWeather = FakeWeatherRemoteDataSource.currentWeather(tempKelvin = 303.15)
+        remote.forecast = FakeWeatherRemoteDataSource.forecast(
+            slotTimesEpochSeconds = listOf(FakeWeatherRemoteDataSource.epochSecondsAfterStart(hours = 6))
+        )
+
+        repository.refreshIfStale(TAIPEI_101)
+
+        assertEquals(20.0, repository.observeSavedCurrentConditions(TAIPEI_101).first()!!.temperature, 0.001)
+        assertEquals(2, repository.observeSavedForecast(TAIPEI_101).first()!!.size)
+    }
+
+    @Test
+    fun `after more than 10 minutes only the current conditions are fetched again`() = runTest {
+        repository.refreshIfStale(TAIPEI_101)
+        clock.advanceBy(Duration.ofMinutes(10).plusMillis(1))
+        remote.currentWeather = FakeWeatherRemoteDataSource.currentWeather(tempKelvin = 303.15)
+        remote.forecast = FakeWeatherRemoteDataSource.forecast(
+            slotTimesEpochSeconds = listOf(FakeWeatherRemoteDataSource.epochSecondsAfterStart(hours = 6))
+        )
+
+        repository.refreshIfStale(TAIPEI_101)
+
+        assertEquals(30.0, repository.observeSavedCurrentConditions(TAIPEI_101).first()!!.temperature, 0.001)
+        assertEquals(2, repository.observeSavedForecast(TAIPEI_101).first()!!.size)
     }
 
     @Test
