@@ -79,12 +79,13 @@ class WeatherRepositoryImplTest {
     @Test
     fun `a new forecast replaces every slot of the old one`() = runTest {
         repository.refreshIfStale(TAIPEI_101)
-        remote.forecast = FakeWeatherRemoteDataSource.forecast(slotTimesEpochSeconds = listOf(1_764_568_800L))
+        val newSlotTime = FakeWeatherRemoteDataSource.epochSecondsAfterStart(hours = 6)
+        remote.forecast = FakeWeatherRemoteDataSource.forecast(slotTimesEpochSeconds = listOf(newSlotTime))
 
         repository.refreshIfStale(TAIPEI_101)
 
         val slotTimes = repository.observeSavedForecast(TAIPEI_101).first()!!.map { it.time }
-        assertEquals(listOf(Instant.ofEpochSecond(1_764_568_800L)), slotTimes)
+        assertEquals(listOf(Instant.ofEpochSecond(newSlotTime)), slotTimes)
     }
 
     @Test
