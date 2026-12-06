@@ -1,5 +1,6 @@
 package com.mindyhsu.minweather.data.repository
 
+import com.mindyhsu.minweather.data.error.logFailure
 import com.mindyhsu.minweather.data.local.dao.WeatherCacheDao
 import com.mindyhsu.minweather.data.local.entity.ForecastEntity
 import com.mindyhsu.minweather.data.local.toCacheKey
@@ -17,7 +18,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import timber.log.Timber
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -105,7 +105,7 @@ class WeatherRepositoryImpl @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Timber.d("[WeatherRepositoryImpl] fetching $what failed: $e")
+            logFailure("[WeatherRepositoryImpl] fetching $what failed", e)
             Result.Error(e)
         }
 

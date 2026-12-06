@@ -3,7 +3,7 @@
 
 <a href="https://play.google.com/store/apps/details?id=com.mindyhsu.minweather"><img alt="Get it on Google Play" src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" width="200"/></a>
 
-MinWeather is a side project built with Jetpack Compose to demonstrate modern Android development practices. It follows MVVM and Clean Architecture, with separate UI, domain and data layers. The app also integrates essential Android tools, including Hilt for dependency injection, Retrofit and Kotlinx Serialization for API and data handling. 
+MinWeather is a side project built with Jetpack Compose to demonstrate modern Android development practices. It follows MVVM and Clean Architecture, with separate UI, domain and data layers. The app also integrates essential Android tools, including Hilt for dependency injection, Retrofit and Kotlinx Serialization for API and data handling, and Room for offline caching. 
 
 ## Features
 ### Current Location Weather
@@ -21,8 +21,13 @@ MinWeather is a side project built with Jetpack Compose to demonstrate modern An
 ### City Search
 - Enables city-name search to view weather details
 - Type-ahead suggestions (autocomplete) for faster, more accurate results
+- Quick access to the 5 most recently viewed places
 
 <img src ="doc/search.gif" alt="isolated" width="200"/>
+
+### Offline Support
+- Shows the weather saved on the device straight away, then refreshes it when it is out of date
+- Keeps showing saved weather without a connection, with a retry button when there is nothing to show
 
 ### Light & Dark Mode
 - Fully supports system light and dark themes
@@ -47,12 +52,14 @@ MinWeather is a side project built with Jetpack Compose to demonstrate modern An
 
 ### Data
 - Integrated **REST APIs** with **Retrofit** and parsed JSON with **Kotlinx Serialization**
-- Retrieved the user's location with **FusedLocationProviderClient**
+- Cached weather and recent places with **Room** as the single source of truth, observed as **Flow**; current conditions are refreshed after 10 minutes and the forecast after an hour
+- Retrieved the user's approximate location with **FusedLocationProviderClient**
 - Loaded images with **Coil**
 
 ### Quality & Delivery
-- Wrote **unit tests** with **JUnit** and **kotlinx-coroutines-test**, using fake repositories
+- Wrote **unit tests** with **JUnit**, **kotlinx-coroutines-test** and **Robolectric**, using fake repositories
 - Shrank and obfuscated release builds with **R8**
+- Monitored crashes and unexpected failures with **Firebase Crashlytics**, without sending locations or search text, and uploaded R8 mapping files on release for readable stack traces
 - Set up **CI/CD** with **GitHub Actions**: lint, unit tests and build on every push, and signed release bundles from version tags, uploaded to Google Play closed testing automatically
 
 ## Release Note
@@ -76,10 +83,12 @@ MinWeather is a side project built with Jetpack Compose to demonstrate modern An
 - [Jetpack Compose](https://developer.android.com/jetpack/compose) – Modern UI toolkit
 - [Hilt](https://dagger.dev/hilt/) – Dependency Injection
 - [Retrofit](https://square.github.io/retrofit/) + [OkHttp](https://square.github.io/okhttp/) + [Kotlinx Serialization](https://github.com/Kotlin/kotlinx.serialization) – Networking & JSON
+- [Room](https://developer.android.com/training/data-storage/room) – Local database for cached weather and recent places
 - [Coil](https://github.com/coil-kt/coil) – Image loading
 - [Google Play Services Location](https://developers.google.com/android/guides/overview) – Device location
 - [Accompanist Permissions](https://google.github.io/accompanist/permissions/) – Runtime permissions in Compose
 - [Timber](https://github.com/JakeWharton/timber) – Logging
+- [Firebase Crashlytics](https://firebase.google.com/docs/crashlytics) – Crash and non-fatal error reports
 
 ## Fonts
 - [jf open 粉圓](https://github.com/justfont/open-huninn-font) – SIL Open Font License 1.1
@@ -97,7 +106,7 @@ MinWeather is a side project built with Jetpack Compose to demonstrate modern An
 - [繁體中文](https://mingchi-hsu.github.io/app-doc/minweather/privacy-policy-zh-tw)
 
 ## Wish List
-- Star / favorite multiple cities using Room Database
+- Star / favorite multiple cities
 - Support Jetpack Navigation for multi-screen navigation
 - Add automated tests (Unit / UI / screenshot test)
 - Display weather forecasts with charts

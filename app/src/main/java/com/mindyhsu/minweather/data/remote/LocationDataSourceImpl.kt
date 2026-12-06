@@ -5,9 +5,9 @@ import android.location.Location
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
+import com.mindyhsu.minweather.data.error.logFailure
 import com.mindyhsu.minweather.domain.model.Result
 import com.mindyhsu.minweather.data.remote.dto.LocationInfo
-import timber.log.Timber
 import javax.inject.Inject
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
@@ -45,7 +45,7 @@ class LocationDataSourceImpl @Inject constructor(
                     }
                 }
                 .addOnFailureListener {
-                    Timber.d("[LocationDataSourceImpl] getCurrentLocation error: $it")
+                    logFailure("[LocationDataSourceImpl] getting the current location failed", it)
                     continuation.resume(Result.Error(it))
                 }
                 .addOnCanceledListener {

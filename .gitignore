@@ -16,6 +16,7 @@
 .externalNativeBuild
 .cxx
 local.properties
+google-services.json
 
 # Signed release outputs (AAB / APK)
 /app/release/

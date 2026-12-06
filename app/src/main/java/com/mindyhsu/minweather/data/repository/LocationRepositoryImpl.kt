@@ -1,12 +1,13 @@
 package com.mindyhsu.minweather.data.repository
 
+import com.mindyhsu.minweather.data.error.logFailure
 import com.mindyhsu.minweather.data.mapper.toDomain
 import com.mindyhsu.minweather.data.remote.LocationDataSource
 import com.mindyhsu.minweather.domain.model.Coordinates
 import com.mindyhsu.minweather.domain.model.Place
 import com.mindyhsu.minweather.domain.model.Result
 import com.mindyhsu.minweather.domain.repository.LocationRepository
-import timber.log.Timber
+import kotlinx.coroutines.CancellationException
 import javax.inject.Inject
 
 class LocationRepositoryImpl @Inject constructor(
@@ -28,8 +29,10 @@ class LocationRepositoryImpl @Inject constructor(
         return try {
             val places = locationDataSource.fetchLocationInfo(locationName, limit)
             Result.Success(places.map { it.toDomain() })
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Timber.d("[LocationRepositoryImpl] searchPlace from remote error: $e")
+            logFailure("[LocationRepositoryImpl] searching places failed", e)
             Result.Error(e)
         }
     }

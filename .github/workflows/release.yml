@@ -54,6 +54,11 @@ jobs:
           echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload.jks"
           echo "RELEASE_STORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
 
+      - name: Restore google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: echo "$GOOGLE_SERVICES_JSON" > app/google-services.json
+
       - name: Run unit tests and build signed bundle
         env:
           WEATHER_API_KEY: ${{ secrets.WEATHER_API_KEY }}
@@ -63,7 +68,8 @@ jobs:
         run: |
           ./gradlew testReleaseUnitTest bundleRelease \
             -PappVersionName=${{ steps.version.outputs.name }} \
-            -PappVersionCode=${{ steps.version.outputs.code }}
+            -PappVersionCode=${{ steps.version.outputs.code }} \
+            -PuploadCrashlyticsMapping=true
           mv app/build/outputs/bundle/release/app-release.aab \
             "MinWeather-${{ steps.version.outputs.name }}.aab"
 

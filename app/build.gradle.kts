@@ -1,3 +1,4 @@
+import com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension
 import java.util.Properties
 
 plugins {
@@ -6,6 +7,8 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.google.services)
+    alias(libs.plugins.firebase.crashlytics)
 }
 
 val localProperties = Properties().apply {
@@ -61,6 +64,11 @@ android {
             isShrinkResources = true
 
             buildConfigField("Boolean", "TIMBER_VISIABLE", "false")
+            manifestPlaceholders["crashlyticsCollectionEnabled"] = true
+
+            configure<CrashlyticsExtension> {
+                mappingFileUploadEnabled = findProperty("uploadCrashlyticsMapping") == "true"
+            }
 
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -70,6 +78,7 @@ android {
 
         debug {
             buildConfigField("Boolean", "TIMBER_VISIABLE", "true")
+            manifestPlaceholders["crashlyticsCollectionEnabled"] = false
         }
     }
     compileOptions {
@@ -127,6 +136,8 @@ dependencies {
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.crashlytics)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
