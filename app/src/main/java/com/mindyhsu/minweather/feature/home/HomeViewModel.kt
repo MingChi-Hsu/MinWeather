@@ -222,7 +222,6 @@ class HomeViewModel @Inject constructor(
         exitSearchMode()
     }
 
-    // Logs name the kind of request only, never the place
     private sealed interface WeatherRequest {
         val logName: String
 

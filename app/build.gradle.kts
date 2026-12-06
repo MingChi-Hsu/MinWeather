@@ -66,7 +66,6 @@ android {
             buildConfigField("Boolean", "TIMBER_VISIABLE", "false")
             manifestPlaceholders["crashlyticsCollectionEnabled"] = true
 
-            // Only the release workflow uploads, so CI builds on every push don't
             configure<CrashlyticsExtension> {
                 mappingFileUploadEnabled = findProperty("uploadCrashlyticsMapping") == "true"
             }

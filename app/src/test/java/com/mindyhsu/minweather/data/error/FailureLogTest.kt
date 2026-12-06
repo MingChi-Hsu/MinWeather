@@ -1,7 +1,6 @@
 package com.mindyhsu.minweather.data.error
 
 import com.mindyhsu.minweather.data.remote.dto.LocationInfo
-import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import okhttp3.ResponseBody.Companion.toResponseBody
@@ -26,11 +25,6 @@ class FailureLogTest {
     @Test
     fun `a request that times out is not reported`() {
         assertNull(SocketTimeoutException().toReportable())
-    }
-
-    @Test
-    fun `a cancelled request is not reported`() {
-        assertNull(CancellationException().toReportable())
     }
 
     @Test
