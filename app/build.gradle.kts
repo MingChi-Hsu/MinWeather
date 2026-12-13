@@ -19,7 +19,7 @@ fun secret(name: String): String? = System.getenv(name) ?: localProperties.getPr
 
 val hasReleaseSigning = secret("RELEASE_STORE_FILE") != null
 
-// The release workflow passes these from the git tag (e.g. v1.0.1 -> 1.0.1 / 10001)
+// The release workflow passes these from the git tag (e.g. v1.1.0-rc.1 -> 1.1.0-rc.1 / 1010001)
 val appVersionName = (findProperty("appVersionName") as String?) ?: "1.0.0"
 val appVersionCode = (findProperty("appVersionCode") as String?)?.toInt() ?: 1
 

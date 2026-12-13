@@ -60,7 +60,7 @@ MinWeather is a side project built with Jetpack Compose to demonstrate modern An
 - Wrote **unit tests** with **JUnit**, **kotlinx-coroutines-test** and **Robolectric**, using fake repositories
 - Shrank and obfuscated release builds with **R8**
 - Monitored crashes and unexpected failures with **Firebase Crashlytics**, without sending locations or search text, and uploaded R8 mapping files on release for readable stack traces
-- Set up **CI/CD** with **GitHub Actions**: lint, unit tests and build on every push, and signed release bundles from version tags, uploaded to Google Play closed testing automatically
+- Set up **CI/CD** with **GitHub Actions**: lint, unit tests and build on every push, and signed release bundles from version tags, uploaded to Google Play internal testing automatically, with release candidate tags for builds before a release
 
 ## Release Note
 | Version | Date       | Description |

@@ -1,6 +1,6 @@
 name: Release
 
-# Runs when a version tag such as v1.0.1 is pushed
+# Runs when a version tag such as v1.1.0-rc.1 or v1.1.0 is pushed
 on:
   push:
     tags:
@@ -28,23 +28,29 @@ jobs:
       - name: Set up Gradle (with cache)
         uses: gradle/actions/setup-gradle@v4
 
-      # v1.2.3 -> versionName 1.2.3, versionCode 1 * 10000 + 2 * 100 + 3 = 10203
+      # v1.2.3-rc.4 -> 1020304, v1.2.3 -> 1020399
       - name: Work out version from tag
         id: version
         run: |
           NAME="${GITHUB_REF_NAME#v}"
-          if [[ ! "$NAME" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
-            echo "::error::Tag '$GITHUB_REF_NAME' must look like v1.2.3"
+          if [[ ! "$NAME" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(-rc\.([0-9]+))?$ ]]; then
+            echo "::error::Tag '$GITHUB_REF_NAME' must look like v1.2.3 or v1.2.3-rc.4"
             exit 1
           fi
-          MAJOR=${BASH_REMATCH[1]}; MINOR=${BASH_REMATCH[2]}; PATCH=${BASH_REMATCH[3]}
+          MAJOR=${BASH_REMATCH[1]}; MINOR=${BASH_REMATCH[2]}; PATCH=${BASH_REMATCH[3]}; RC=${BASH_REMATCH[5]}
           if (( MINOR > 99 || PATCH > 99 )); then
             echo "::error::Minor and patch must be 99 or less"
             exit 1
           fi
-          CODE=$(( MAJOR * 10000 + MINOR * 100 + PATCH ))
+          if [[ -n "$RC" ]] && (( 10#$RC < 1 || 10#$RC > 98 )); then
+            echo "::error::Release candidate number must be between 1 and 98"
+            exit 1
+          fi
+          BUILD=$(( 10#${RC:-99} ))
+          CODE=$(( MAJOR * 1000000 + MINOR * 10000 + PATCH * 100 + BUILD ))
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$([[ -n "$RC" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "Version $NAME ($CODE)"
 
       - name: Restore upload keystore
@@ -73,14 +79,14 @@ jobs:
           mv app/build/outputs/bundle/release/app-release.aab \
             "MinWeather-${{ steps.version.outputs.name }}.aab"
 
-      - name: Upload to Google Play closed testing
+      - name: Upload to Google Play internal testing
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: com.mindyhsu.minweather
           releaseFiles: MinWeather-${{ steps.version.outputs.name }}.aab
           releaseName: ${{ steps.version.outputs.name }}
-          track: alpha
+          track: internal
           status: completed
           whatsNewDirectory: distribution/whatsnew
 
@@ -88,6 +94,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           name: MinWeather ${{ steps.version.outputs.name }}
+          prerelease: ${{ steps.version.outputs.prerelease }}
           files: MinWeather-${{ steps.version.outputs.name }}.aab
           generate_release_notes: true
 
