@@ -15,21 +15,26 @@ import javax.inject.Inject
 class GetWeatherUseCase @Inject constructor(
     private val weatherRepository: WeatherRepository
 ) {
-    operator fun invoke(coordinates: Coordinates): Flow<WeatherUpdate> = channelFlow {
-        val updateFailed = MutableStateFlow(false)
+    operator fun invoke(coordinates: Coordinates, forceRefresh: Boolean = false): Flow<WeatherUpdate> = channelFlow {
+        val refresh = MutableStateFlow(Refresh.InProgress)
         launch {
-            updateFailed.value = weatherRepository.refreshIfStale(coordinates) !is Result.Success
+            val result = if (forceRefresh) weatherRepository.refresh(coordinates)
+            else weatherRepository.refreshIfStale(coordinates)
+            refresh.value = if (result is Result.Success) Refresh.Succeeded else Refresh.Failed
         }
 
         combine(
             weatherRepository.observeSavedCurrentConditions(coordinates),
             weatherRepository.observeSavedForecast(coordinates),
-            updateFailed
-        ) { current, forecast, failed ->
+            refresh
+        ) { current, forecast, refreshState ->
             when {
-                current != null && forecast != null -> WeatherUpdate.Available(WeatherReport(current, forecast))
+                current != null && forecast != null -> WeatherUpdate.Available(
+                    report = WeatherReport(current.conditions, forecast, current.updatedAt),
+                    refresh = refreshState
+                )
                 // The saved weather arrives after the update succeeds, so keep loading until then
-                failed -> WeatherUpdate.Unavailable
+                refreshState == Refresh.Failed -> WeatherUpdate.Unavailable
                 else -> WeatherUpdate.Loading
             }
         }
@@ -38,8 +43,10 @@ class GetWeatherUseCase @Inject constructor(
     }
 }
 
+enum class Refresh { InProgress, Succeeded, Failed }
+
 sealed interface WeatherUpdate {
     data object Loading : WeatherUpdate
-    data class Available(val report: WeatherReport) : WeatherUpdate
+    data class Available(val report: WeatherReport, val refresh: Refresh) : WeatherUpdate
     data object Unavailable : WeatherUpdate
 }

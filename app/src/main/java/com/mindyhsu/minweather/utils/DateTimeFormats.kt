@@ -11,10 +11,6 @@ import java.util.Locale
  */
 object DateTimeFormats {
 
-    /** Date and time, e.g. "13 Nov 2026, 17:17" (en-GB) or "2026年11月13日 下午5:17" (zh-TW) */
-    fun dateTime(locale: Locale): DateTimeFormatter =
-        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale)
-
     /** Time, e.g. "17:17" (en-GB), "5:17 PM" (en-US) or "下午5:17" (zh-TW) */
     fun time(locale: Locale): DateTimeFormatter =
         DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)

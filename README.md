@@ -28,6 +28,7 @@ MinWeather is a side project built with Jetpack Compose to demonstrate modern An
 ### Offline Support
 - Shows the weather saved on the device straight away, then refreshes it when it is out of date
 - Keeps showing saved weather without a connection, with a retry button when there is nothing to show
+- Shows when the weather was last updated, and pull down to update it at any time
 
 ### Light & Dark Mode
 - Fully supports system light and dark themes

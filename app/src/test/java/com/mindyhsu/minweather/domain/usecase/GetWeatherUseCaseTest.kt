@@ -13,6 +13,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class GetWeatherUseCaseTest {
@@ -23,22 +24,52 @@ class GetWeatherUseCaseTest {
 
     @Test
     fun `shows the saved weather before the update ends`() = runTest {
-        repository.save(PLACE, SAVED_CURRENT, emptyList())
+        repository.save(PLACE, SAVED_CURRENT, emptyList(), SAVED_AT)
 
         val updates = collectUpdates()
         runCurrent()
 
-        assertEquals(listOf(WeatherUpdate.Available(WeatherReport(SAVED_CURRENT, emptyList()))), updates)
+        assertEquals(listOf(available(SAVED_REPORT, Refresh.InProgress)), updates)
     }
 
     @Test
     fun `shows the updated weather once the update ends`() = runTest {
-        repository.save(PLACE, SAVED_CURRENT, emptyList())
+        repository.save(PLACE, SAVED_CURRENT, emptyList(), SAVED_AT)
 
         val updates = collectUpdates()
         finishUpdate()
 
-        assertEquals(WeatherUpdate.Available(WeatherReport(FETCHED_CURRENT, emptyList())), updates.last())
+        assertEquals(available(FETCHED_REPORT, Refresh.Succeeded), updates.last())
+    }
+
+    @Test
+    fun `the weather says when it was saved`() = runTest {
+        repository.save(PLACE, SAVED_CURRENT, emptyList(), SAVED_AT)
+
+        val updates = collectUpdates()
+        runCurrent()
+
+        assertEquals(SAVED_AT, (updates.single() as WeatherUpdate.Available).report.updatedAt)
+    }
+
+    @Test
+    fun `a forced update fetches even when the saved weather is recent`() = runTest {
+        repository.save(PLACE, SAVED_CURRENT, emptyList(), SAVED_AT)
+
+        collectUpdates(forceRefresh = true)
+        finishUpdate()
+
+        assertEquals(1, repository.forcedRefreshCalls)
+    }
+
+    @Test
+    fun `a normal update only fetches stale weather`() = runTest {
+        repository.save(PLACE, SAVED_CURRENT, emptyList(), SAVED_AT)
+
+        collectUpdates()
+        finishUpdate()
+
+        assertEquals(0, repository.forcedRefreshCalls)
     }
 
     @Test
@@ -46,10 +77,8 @@ class GetWeatherUseCaseTest {
         val updates = collectUpdates()
         finishUpdate()
 
-        assertEquals(
-            listOf(WeatherUpdate.Loading, WeatherUpdate.Available(WeatherReport(FETCHED_CURRENT, emptyList()))),
-            updates
-        )
+        assertEquals(WeatherUpdate.Loading, updates.first())
+        assertEquals(available(FETCHED_REPORT, Refresh.Succeeded), updates.last())
     }
 
     @Test
@@ -63,15 +92,18 @@ class GetWeatherUseCaseTest {
     }
 
     @Test
-    fun `keeps the saved weather when the update fails`() = runTest {
-        repository.save(PLACE, SAVED_CURRENT, emptyList())
+    fun `keeps the saved weather and reports the failure when the update fails`() = runTest {
+        repository.save(PLACE, SAVED_CURRENT, emptyList(), SAVED_AT)
         repository.currentConditionsFetchFails = true
         repository.forecastFetchFails = true
 
         val updates = collectUpdates()
         finishUpdate()
 
-        assertEquals(listOf(WeatherUpdate.Available(WeatherReport(SAVED_CURRENT, emptyList()))), updates)
+        assertEquals(
+            listOf(available(SAVED_REPORT, Refresh.InProgress), available(SAVED_REPORT, Refresh.Failed)),
+            updates
+        )
     }
 
     @Test
@@ -89,16 +121,21 @@ class GetWeatherUseCaseTest {
         runCurrent()
     }
 
-    private fun TestScope.collectUpdates(): List<WeatherUpdate> {
+    private fun TestScope.collectUpdates(forceRefresh: Boolean = false): List<WeatherUpdate> {
         val updates = mutableListOf<WeatherUpdate>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { useCase(PLACE).toList(updates) }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { useCase(PLACE, forceRefresh).toList(updates) }
         return updates
     }
+
+    private fun available(report: WeatherReport, refresh: Refresh) = WeatherUpdate.Available(report, refresh)
 
     private companion object {
         const val UPDATE_DELAY_MS = 1_000L
         val PLACE = Coordinates(latitude = 25.03, longitude = 121.56)
         val SAVED_CURRENT = FakeWeatherRepository.currentConditions(temperature = 15.0)
         val FETCHED_CURRENT = FakeWeatherRepository.currentConditions()
+        val SAVED_AT: Instant = Instant.parse("2026-12-14T08:00:00Z")
+        val SAVED_REPORT = WeatherReport(SAVED_CURRENT, emptyList(), SAVED_AT)
+        val FETCHED_REPORT = WeatherReport(FETCHED_CURRENT, emptyList(), Instant.EPOCH)
     }
 }

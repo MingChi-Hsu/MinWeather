@@ -56,6 +56,8 @@ fun HomeRoute(
         onSearchTextChange = viewModel::onSearchTextChange,
         onExitSearchMode = viewModel::exitSearchMode,
         onSearchResultClick = viewModel::onResultClick,
-        onRetry = viewModel::retry
+        onRetry = viewModel::retry,
+        onRefresh = viewModel::refresh,
+        onRefreshFailureShown = viewModel::onRefreshFailureShown
     )
 }

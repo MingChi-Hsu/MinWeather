@@ -3,6 +3,7 @@ package com.mindyhsu.minweather.fake
 import com.mindyhsu.minweather.domain.model.Coordinates
 import com.mindyhsu.minweather.domain.model.CurrentConditions
 import com.mindyhsu.minweather.domain.model.Result
+import com.mindyhsu.minweather.domain.model.SavedCurrentConditions
 import com.mindyhsu.minweather.domain.model.WeatherSlot
 import com.mindyhsu.minweather.domain.repository.WeatherRepository
 import kotlinx.coroutines.delay
@@ -14,10 +15,11 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class FakeWeatherRepository : WeatherRepository {
 
-    private val savedCurrentConditions = mutableMapOf<Coordinates, MutableStateFlow<CurrentConditions?>>()
+    private val savedCurrentConditions = mutableMapOf<Coordinates, MutableStateFlow<SavedCurrentConditions?>>()
     private val savedForecasts = mutableMapOf<Coordinates, MutableStateFlow<List<WeatherSlot>?>>()
 
     var fetchedCurrentConditions: CurrentConditions = currentConditions()
+    var fetchedAt: Instant = Instant.EPOCH
     var fetchedForecast: List<WeatherSlot> = emptyList()
     var currentConditionsFetchFails = false
     var forecastFetchFails = false
@@ -28,12 +30,20 @@ class FakeWeatherRepository : WeatherRepository {
     var refreshCalls = 0
         private set
 
-    fun save(coordinates: Coordinates, currentConditions: CurrentConditions?, forecast: List<WeatherSlot>?) {
-        currentConditionsOf(coordinates).value = currentConditions
+    var forcedRefreshCalls = 0
+        private set
+
+    fun save(
+        coordinates: Coordinates,
+        currentConditions: CurrentConditions?,
+        forecast: List<WeatherSlot>?,
+        updatedAt: Instant = Instant.EPOCH
+    ) {
+        currentConditionsOf(coordinates).value = currentConditions?.let { SavedCurrentConditions(it, updatedAt) }
         forecastOf(coordinates).value = forecast
     }
 
-    override fun observeSavedCurrentConditions(coordinates: Coordinates): Flow<CurrentConditions?> =
+    override fun observeSavedCurrentConditions(coordinates: Coordinates): Flow<SavedCurrentConditions?> =
         currentConditionsOf(coordinates)
 
     override fun observeSavedForecast(coordinates: Coordinates): Flow<List<WeatherSlot>?> = forecastOf(coordinates)
@@ -42,11 +52,18 @@ class FakeWeatherRepository : WeatherRepository {
         refreshCalls++
         delay(refreshDelayMs.milliseconds)
 
-        if (!currentConditionsFetchFails) currentConditionsOf(coordinates).value = fetchedCurrentConditions
+        if (!currentConditionsFetchFails) {
+            currentConditionsOf(coordinates).value = SavedCurrentConditions(fetchedCurrentConditions, fetchedAt)
+        }
         if (!forecastFetchFails) forecastOf(coordinates).value = fetchedForecast
 
         return if (currentConditionsFetchFails || forecastFetchFails) Result.Error(Exception("Network error"))
         else Result.Success(Unit)
+    }
+
+    override suspend fun refresh(coordinates: Coordinates): Result<Unit> {
+        forcedRefreshCalls++
+        return refreshIfStale(coordinates)
     }
 
     private fun currentConditionsOf(coordinates: Coordinates) =

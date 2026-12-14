@@ -8,8 +8,8 @@ import com.mindyhsu.minweather.data.mapper.toDomain
 import com.mindyhsu.minweather.data.mapper.toEntity
 import com.mindyhsu.minweather.data.remote.WeatherRemoteDataSource
 import com.mindyhsu.minweather.domain.model.Coordinates
-import com.mindyhsu.minweather.domain.model.CurrentConditions
 import com.mindyhsu.minweather.domain.model.Result
+import com.mindyhsu.minweather.domain.model.SavedCurrentConditions
 import com.mindyhsu.minweather.domain.model.WeatherSlot
 import com.mindyhsu.minweather.domain.repository.WeatherRepository
 import com.mindyhsu.minweather.utils.toOpenWeatherLanguage
@@ -31,8 +31,10 @@ class WeatherRepositoryImpl @Inject constructor(
     private val clock: Clock
 ) : WeatherRepository {
 
-    override fun observeSavedCurrentConditions(coordinates: Coordinates): Flow<CurrentConditions?> =
-        cacheDao.observeCurrentConditions(coordinates.toCacheKey()).map { it?.toDomain() }
+    override fun observeSavedCurrentConditions(coordinates: Coordinates): Flow<SavedCurrentConditions?> =
+        cacheDao.observeCurrentConditions(coordinates.toCacheKey()).map { saved ->
+            saved?.let { SavedCurrentConditions(it.toDomain(), Instant.ofEpochMilli(it.fetchedAtEpochMillis)) }
+        }
 
     override fun observeSavedForecast(coordinates: Coordinates): Flow<List<WeatherSlot>?> =
         cacheDao.observeForecast(coordinates.toCacheKey()).map { saved ->
@@ -42,14 +44,20 @@ class WeatherRepositoryImpl @Inject constructor(
                 ?.takeIf { cachePolicy.isWorthShowing(it) }
         }
 
-    override suspend fun refreshIfStale(coordinates: Coordinates): Result<Unit> {
+    override suspend fun refreshIfStale(coordinates: Coordinates): Result<Unit> =
+        update(coordinates, onlyIfStale = true)
+
+    override suspend fun refresh(coordinates: Coordinates): Result<Unit> =
+        update(coordinates, onlyIfStale = false)
+
+    private suspend fun update(coordinates: Coordinates, onlyIfStale: Boolean): Result<Unit> {
         val placeKey = coordinates.toCacheKey()
         val language = Locale.getDefault().toOpenWeatherLanguage()
 
         val results = coroutineScope {
             val current = async {
                 val fetchedAt = cacheDao.getCurrentConditionsFetchedAt(placeKey)?.let(Instant::ofEpochMilli)
-                if (fetchedAt != null && !cachePolicy.isCurrentConditionsStale(fetchedAt)) {
+                if (onlyIfStale && fetchedAt != null && !cachePolicy.isCurrentConditionsStale(fetchedAt)) {
                     Result.Success(Unit)
                 } else {
                     fetchAndSaveCurrentConditions(coordinates, placeKey, language)
@@ -57,7 +65,7 @@ class WeatherRepositoryImpl @Inject constructor(
             }
             val forecast = async {
                 val fetchedAt = cacheDao.getForecastFetchedAt(placeKey)?.let(Instant::ofEpochMilli)
-                if (fetchedAt != null && !cachePolicy.isForecastStale(fetchedAt)) {
+                if (onlyIfStale && fetchedAt != null && !cachePolicy.isForecastStale(fetchedAt)) {
                     Result.Success(Unit)
                 } else {
                     fetchAndSaveForecast(coordinates, placeKey, language)

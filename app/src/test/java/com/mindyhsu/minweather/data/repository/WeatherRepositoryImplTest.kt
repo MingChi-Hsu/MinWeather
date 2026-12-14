@@ -52,7 +52,7 @@ class WeatherRepositoryImplTest {
     fun `refreshing saves the weather in degrees Celsius`() = runTest {
         repository.refreshIfStale(TAIPEI_101)
 
-        assertEquals(20.0, repository.observeSavedCurrentConditions(TAIPEI_101).first()!!.temperature, 0.001)
+        assertEquals(20.0, repository.observeSavedCurrentConditions(TAIPEI_101).first()!!.conditions.temperature, 0.001)
         assertEquals(2, repository.observeSavedForecast(TAIPEI_101).first()!!.size)
     }
 
@@ -101,8 +101,32 @@ class WeatherRepositoryImplTest {
 
         repository.refreshIfStale(TAIPEI_101)
 
-        assertEquals(20.0, repository.observeSavedCurrentConditions(TAIPEI_101).first()!!.temperature, 0.001)
+        assertEquals(20.0, repository.observeSavedCurrentConditions(TAIPEI_101).first()!!.conditions.temperature, 0.001)
         assertEquals(2, repository.observeSavedForecast(TAIPEI_101).first()!!.size)
+    }
+
+    @Test
+    fun `refreshing on request fetches weather fetched within 10 minutes`() = runTest {
+        repository.refreshIfStale(TAIPEI_101)
+        clock.advanceBy(Duration.ofMinutes(1))
+        remote.currentWeather = FakeWeatherRemoteDataSource.currentWeather(tempKelvin = 303.15)
+        remote.forecast = FakeWeatherRemoteDataSource.forecast(
+            slotTimesEpochSeconds = listOf(FakeWeatherRemoteDataSource.epochSecondsAfterStart(hours = 6))
+        )
+
+        repository.refresh(TAIPEI_101)
+
+        assertEquals(30.0, repository.observeSavedCurrentConditions(TAIPEI_101).first()!!.conditions.temperature, 0.001)
+        assertEquals(1, repository.observeSavedForecast(TAIPEI_101).first()!!.size)
+    }
+
+    @Test
+    fun `saved weather says when it was fetched`() = runTest {
+        repository.refreshIfStale(TAIPEI_101)
+        val fetchedAt = clock.instant()
+        clock.advanceBy(Duration.ofMinutes(5))
+
+        assertEquals(fetchedAt, repository.observeSavedCurrentConditions(TAIPEI_101).first()!!.updatedAt)
     }
 
     @Test
@@ -116,7 +140,7 @@ class WeatherRepositoryImplTest {
 
         repository.refreshIfStale(TAIPEI_101)
 
-        assertEquals(30.0, repository.observeSavedCurrentConditions(TAIPEI_101).first()!!.temperature, 0.001)
+        assertEquals(30.0, repository.observeSavedCurrentConditions(TAIPEI_101).first()!!.conditions.temperature, 0.001)
         assertEquals(2, repository.observeSavedForecast(TAIPEI_101).first()!!.size)
     }
 

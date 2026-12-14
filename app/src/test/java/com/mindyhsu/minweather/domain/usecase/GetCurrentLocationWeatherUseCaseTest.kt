@@ -41,6 +41,14 @@ class GetCurrentLocationWeatherUseCaseTest {
     }
 
     @Test
+    fun `a forced update fetches the weather at the current location again`() = runTest {
+        collectResults(forceRefresh = true)
+        advanceUntilIdle()
+
+        assertEquals(1, weatherRepository.forcedRefreshCalls)
+    }
+
+    @Test
     fun `reports the weather as unavailable when it cannot be loaded`() = runTest {
         weatherRepository.currentConditionsFetchFails = true
 
@@ -50,9 +58,9 @@ class GetCurrentLocationWeatherUseCaseTest {
         assertEquals(CurrentLocationWeather.WeatherUnavailable, results.last())
     }
 
-    private fun TestScope.collectResults(): List<CurrentLocationWeather> {
+    private fun TestScope.collectResults(forceRefresh: Boolean = false): List<CurrentLocationWeather> {
         val results = mutableListOf<CurrentLocationWeather>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { useCase().toList(results) }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { useCase(forceRefresh).toList(results) }
         return results
     }
 }
