@@ -26,7 +26,6 @@ data class WeatherUiModel(
 
     fun getNow() = current.time.toLocalDateTime()
 
-    // In the device's time zone, unlike the place's times: it says when this phone last got the weather
     fun getUpdatedTime(locale: Locale, now: ZonedDateTime): String {
         val updated = report.updatedAt.atZone(now.zone)
         val time = updated.format(DateTimeFormats.time(locale))

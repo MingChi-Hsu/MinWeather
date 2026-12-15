@@ -130,7 +130,6 @@ fun HomeScreen(
     }
 }
 
-// Pull to refresh only starts from scrollable content
 @Composable
 private fun PullableEmptyState(
     message: String,

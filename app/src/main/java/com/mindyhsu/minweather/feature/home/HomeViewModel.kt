@@ -179,8 +179,7 @@ class HomeViewModel @Inject constructor(
         _userRefresh.value = _userRefresh.value.copy(failed = false)
     }
 
-    // Never completes: the screen follows the saved weather until the next request cancels it.
-    // A pull to refresh keeps what is on screen and shows its own indicator instead of the loading screen
+    // Never completes: the screen follows the saved weather until the next request cancels it
     private fun loadWeather(request: WeatherRequest, isUserRefresh: Boolean = false) {
         lastWeatherRequest = request
         weatherJob?.cancel()
@@ -237,7 +236,6 @@ class HomeViewModel @Inject constructor(
         _userRefresh.value = UserRefresh()
     }
 
-    // Weather already on screen stays, so a failed pull to refresh only says it could not update
     private fun showLocationUnavailable(isUserRefresh: Boolean) {
         _isLoading.value = false
         _locationDesRes.value = R.string.location_status_unable

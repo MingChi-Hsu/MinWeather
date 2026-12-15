@@ -250,7 +250,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `pulling to refresh after failing to get the location tries again`() = runTest(testDispatcher) {
+    fun `pulling to refresh retries getting the location after it failed`() = runTest(testDispatcher) {
         locationRepository.currentLocationResult = Result.Fail("Location is null")
         collectUiStates()
         viewModel.handlePermissionResult(isGranted = true)
@@ -266,7 +266,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `an update the user did not ask for fails without a message`() = runTest(testDispatcher) {
+    fun `a failed automatic update shows no could not update message`() = runTest(testDispatcher) {
         val here = Coordinates(latitude = 0.0, longitude = 0.0)
         weatherRepository.save(here, FakeWeatherRepository.currentConditions(), emptyList())
         weatherRepository.currentConditionsFetchFails = true
