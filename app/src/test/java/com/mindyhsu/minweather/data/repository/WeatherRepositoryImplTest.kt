@@ -123,6 +123,16 @@ class WeatherRepositoryImplTest {
     }
 
     @Test
+    fun `refreshing reports a fetch even when only the forecast was stale`() = runTest {
+        repository.refreshIfStale(TAIPEI_101)
+        clock.advanceBy(Duration.ofMinutes(55))
+        repository.refreshIfStale(TAIPEI_101)
+        clock.advanceBy(Duration.ofMinutes(6))
+
+        assertEquals(Result.Success(RefreshOutcome.Fetched), repository.refreshIfStale(TAIPEI_101))
+    }
+
+    @Test
     fun `saved weather says when it was fetched`() = runTest {
         repository.refreshIfStale(TAIPEI_101)
         val fetchedAt = clock.instant()
