@@ -8,6 +8,7 @@ import com.mindyhsu.minweather.domain.model.Result
 import com.mindyhsu.minweather.domain.usecase.CurrentLocationWeather
 import com.mindyhsu.minweather.domain.usecase.GetCurrentLocationWeatherUseCase
 import com.mindyhsu.minweather.domain.usecase.GetWeatherUseCase
+import com.mindyhsu.minweather.domain.usecase.Refresh
 import com.mindyhsu.minweather.domain.usecase.SearchPlacesUseCase
 import com.mindyhsu.minweather.domain.usecase.WeatherUpdate
 import com.mindyhsu.minweather.domain.repository.RecentPlaceRepository
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
@@ -53,22 +55,30 @@ class HomeViewModel @Inject constructor(
     private val _locationDesRes = MutableStateFlow<Int?>(null)
     private val _isLoading = MutableStateFlow(false)
     private val _isWeatherUnavailable = MutableStateFlow(false)
+    private val _userRefresh = MutableStateFlow(UserRefresh.Idle)
 
     private var lastWeatherRequest: WeatherRequest? = null
-    private var weatherJob: Job? = null
+    private var observeWeatherJob: Job? = null
 
     val weatherUiState: StateFlow<WeatherUiState> =
         combine(
             _weatherUiModel,
             _locationDesRes,
             _isLoading,
-            _isWeatherUnavailable
-        ) { data, desRes, isLoading, isWeatherUnavailable ->
+            _isWeatherUnavailable,
+            _userRefresh
+        ) { data, desRes, isLoading, isWeatherUnavailable, userRefresh ->
             WeatherUiState(
                 data = data,
                 locationDesRes = desRes,
                 isLoading = isLoading,
-                isWeatherUnavailable = isWeatherUnavailable
+                isWeatherUnavailable = isWeatherUnavailable,
+                isRefreshing = userRefresh == UserRefresh.InProgress,
+                refreshMessageRes = when (userRefresh) {
+                    UserRefresh.Failed -> R.string.refresh_failed
+                    UserRefresh.AlreadyUpToDate -> R.string.weather_up_to_date
+                    UserRefresh.Idle, UserRefresh.InProgress -> null
+                }
             )
         }.stateIn(
             scope = viewModelScope,
@@ -152,7 +162,9 @@ class HomeViewModel @Inject constructor(
         if (isGranted) {
             // Called on every ON_START, so skip if weather is already shown (e.g. a searched city),
             // loading, or failed with a retry button on screen
-            if (_weatherUiModel.value != null || _isLoading.value || _isWeatherUnavailable.value) return
+            if (_weatherUiModel.value != null || _isLoading.value || _isWeatherUnavailable.value ||
+                _userRefresh.value == UserRefresh.InProgress
+            ) return
             _locationDesRes.value = null
             loadWeather(WeatherRequest.CurrentLocation)
         } else {
@@ -164,32 +176,41 @@ class HomeViewModel @Inject constructor(
         lastWeatherRequest?.let { loadWeather(it) }
     }
 
-    // Never completes: the screen follows the saved weather until the next request cancels it
-    private fun loadWeather(request: WeatherRequest) {
-        lastWeatherRequest = request
-        weatherJob?.cancel()
-        _isWeatherUnavailable.value = false
-        _isLoading.value = true
+    fun refresh() {
+        lastWeatherRequest?.let { loadWeather(it, isUserRefresh = true) }
+    }
 
-        weatherJob = viewModelScope.launch {
+    fun onRefreshMessageShown() {
+        _userRefresh.update { if (it == UserRefresh.InProgress) it else UserRefresh.Idle }
+    }
+
+    private fun loadWeather(request: WeatherRequest, isUserRefresh: Boolean = false) {
+        lastWeatherRequest = request
+        observeWeatherJob?.cancel()
+        _userRefresh.value = if (isUserRefresh) UserRefresh.InProgress else UserRefresh.Idle
+        if (!isUserRefresh) {
+            _isWeatherUnavailable.value = false
+            _isLoading.value = true
+        }
+
+        observeWeatherJob = viewModelScope.launch {
             Timber.i("[HomeViewModel] loading weather for ${request.logName}")
             when (request) {
                 WeatherRequest.CurrentLocation -> getCurrentLocationWeather().collect { result ->
                     when (result) {
-                        CurrentLocationWeather.Loading -> _isLoading.value = true
-                        is CurrentLocationWeather.Available -> showWeather(WeatherUiModel(result.report))
+                        CurrentLocationWeather.Loading -> showLoading(isUserRefresh)
+                        is CurrentLocationWeather.Available ->
+                            showWeather(WeatherUiModel(result.report), result.refresh, isUserRefresh)
                         CurrentLocationWeather.WeatherUnavailable -> showWeatherUnavailable()
-                        CurrentLocationWeather.LocationUnavailable -> {
-                            _isLoading.value = false
-                            _locationDesRes.value = R.string.location_status_unable
-                        }
+                        CurrentLocationWeather.LocationUnavailable -> showLocationUnavailable(isUserRefresh)
                     }
                 }
 
                 is WeatherRequest.SelectedPlace -> getWeather(request.place.coordinates).collect { update ->
                     when (update) {
-                        WeatherUpdate.Loading -> _isLoading.value = true
-                        is WeatherUpdate.Available -> showWeather(WeatherUiModel(update.report, request.place))
+                        WeatherUpdate.Loading -> showLoading(isUserRefresh)
+                        is WeatherUpdate.Available ->
+                            showWeather(WeatherUiModel(update.report, request.place), update.refresh, isUserRefresh)
                         WeatherUpdate.Unavailable -> showWeatherUnavailable()
                     }
                 }
@@ -197,16 +218,37 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    private fun showWeather(uiModel: WeatherUiModel) {
-        _weatherUiModel.value = uiModel
-        _isLoading.value = false
+    private fun showLoading(isUserRefresh: Boolean) {
+        if (!isUserRefresh) _isLoading.value = true
     }
 
-    // Clears the previous place's weather, so it is not mistaken for the place that failed
+    private fun showWeather(uiModel: WeatherUiModel, refresh: Refresh, isUserRefresh: Boolean) {
+        _weatherUiModel.value = uiModel
+        _locationDesRes.value = null
+        _isWeatherUnavailable.value = false
+        _isLoading.value = false
+        if (refresh != Refresh.InProgress) {
+            _userRefresh.value = when {
+                !isUserRefresh -> UserRefresh.Idle
+                refresh == Refresh.Failed -> UserRefresh.Failed
+                refresh == Refresh.AlreadyUpToDate -> UserRefresh.AlreadyUpToDate
+                else -> UserRefresh.Idle
+            }
+        }
+    }
+
     private fun showWeatherUnavailable() {
         _weatherUiModel.value = null
         _isLoading.value = false
         _isWeatherUnavailable.value = true
+        _userRefresh.value = UserRefresh.Idle
+    }
+
+    private fun showLocationUnavailable(isUserRefresh: Boolean) {
+        _isLoading.value = false
+        _locationDesRes.value = R.string.location_status_unable
+        _userRefresh.value =
+            if (isUserRefresh && _weatherUiModel.value != null) UserRefresh.Failed else UserRefresh.Idle
     }
 
     fun onSearchTextChange(text: String) {
@@ -221,6 +263,8 @@ class HomeViewModel @Inject constructor(
         loadWeather(WeatherRequest.SelectedPlace(item))
         exitSearchMode()
     }
+
+    private enum class UserRefresh { Idle, InProgress, Failed, AlreadyUpToDate }
 
     private sealed interface WeatherRequest {
         val logName: String

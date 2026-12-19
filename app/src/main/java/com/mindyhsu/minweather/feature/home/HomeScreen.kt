@@ -8,12 +8,19 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.mindyhsu.minweather.R
@@ -25,6 +32,7 @@ import com.mindyhsu.minweather.feature.weather.WeatherUiState
 import com.mindyhsu.minweather.ui.EmptyState
 import com.mindyhsu.minweather.ui.LoadingOverlay
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     modifier: Modifier = Modifier,
@@ -35,13 +43,24 @@ fun HomeScreen(
     onSearchTextChange: (String) -> Unit,
     onExitSearchMode: () -> Unit,
     onSearchResultClick: (Place) -> Unit,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    onRefresh: () -> Unit,
+    onRefreshMessageShown: () -> Unit
 ) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    val refreshMessage = weatherUiState.refreshMessageRes?.let { stringResource(id = it) }
+    LaunchedEffect(refreshMessage) {
+        if (refreshMessage != null) {
+            snackbarHostState.showSnackbar(refreshMessage)
+            onRefreshMessageShown()
+        }
+    }
 
     // Using Scaffold now to prepare for future layout expansion.
     Scaffold(
         modifier = modifier.fillMaxSize(),
         contentWindowInsets = WindowInsets.safeDrawing,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             AnimatedVisibility(visible = !isSearchMode && !weatherUiState.isLoading) {
                 FloatingActionButton(onClick = onFabClick) {
@@ -74,33 +93,57 @@ fun HomeScreen(
                             )
                         }
                     } else {
-                        when {
-                            weatherUiState.data != null -> {
-                                WeatherScreen(
-                                    modifier = Modifier.fillMaxSize(),
-                                    data = weatherUiState.data
-                                )
-                            }
+                        PullToRefreshBox(
+                            modifier = Modifier.fillMaxSize(),
+                            isRefreshing = weatherUiState.isRefreshing,
+                            onRefresh = onRefresh
+                        ) {
+                            when {
+                                weatherUiState.data != null -> {
+                                    WeatherScreen(
+                                        modifier = Modifier.fillMaxSize(),
+                                        data = weatherUiState.data
+                                    )
+                                }
 
-                            weatherUiState.isWeatherUnavailable -> {
-                                EmptyState(
-                                    message = stringResource(id = R.string.weather_unavailable),
-                                    actionLabel = stringResource(id = R.string.retry),
-                                    onAction = onRetry
-                                )
-                            }
+                                weatherUiState.isWeatherUnavailable -> {
+                                    PullableEmptyState(
+                                        message = stringResource(id = R.string.weather_unavailable),
+                                        actionLabel = stringResource(id = R.string.retry),
+                                        onAction = onRetry
+                                    )
+                                }
 
-                            else -> {
-                                EmptyState(
-                                    message = weatherUiState.locationDesRes?.let {
-                                        stringResource(id = it)
-                                    }.orEmpty()
-                                )
+                                else -> {
+                                    PullableEmptyState(
+                                        message = weatherUiState.locationDesRes?.let {
+                                            stringResource(id = it)
+                                        }.orEmpty()
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PullableEmptyState(
+    message: String,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null
+) {
+    LazyColumn(modifier = Modifier.fillMaxSize()) {
+        item {
+            EmptyState(
+                modifier = Modifier.fillParentMaxSize(),
+                message = message,
+                actionLabel = actionLabel,
+                onAction = onAction
+            )
         }
     }
 }

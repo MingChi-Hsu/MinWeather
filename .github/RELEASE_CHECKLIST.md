@@ -56,5 +56,4 @@ Every tag uploads to **internal testing**. Nothing reaches production until it i
 
 - The new version appears in internal testing in Play Console, with the release notes from `distribution/whatsnew/`
 - Install the update from Play as an internal tester and check weather loads (confirms the API key secret works)
-- The workflow log shows `uploadCrashlyticsMappingFileRelease` ran, so crash reports from this version have readable class names
 - For a release only: in Play Console, promote this release from internal testing to production, and send the changes for review

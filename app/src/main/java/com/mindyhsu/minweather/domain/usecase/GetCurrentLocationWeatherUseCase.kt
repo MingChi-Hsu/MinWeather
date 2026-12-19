@@ -26,7 +26,7 @@ class GetCurrentLocationWeatherUseCase @Inject constructor(
             getWeather(location.data).map { update ->
                 when (update) {
                     WeatherUpdate.Loading -> CurrentLocationWeather.Loading
-                    is WeatherUpdate.Available -> CurrentLocationWeather.Available(update.report)
+                    is WeatherUpdate.Available -> CurrentLocationWeather.Available(update.report, update.refresh)
                     WeatherUpdate.Unavailable -> CurrentLocationWeather.WeatherUnavailable
                 }
             }
@@ -36,7 +36,7 @@ class GetCurrentLocationWeatherUseCase @Inject constructor(
 
 sealed interface CurrentLocationWeather {
     data object Loading : CurrentLocationWeather
-    data class Available(val report: WeatherReport) : CurrentLocationWeather
+    data class Available(val report: WeatherReport, val refresh: Refresh) : CurrentLocationWeather
     data object LocationUnavailable : CurrentLocationWeather
     data object WeatherUnavailable : CurrentLocationWeather
 }

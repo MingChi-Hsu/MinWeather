@@ -8,8 +8,9 @@ import com.mindyhsu.minweather.data.mapper.toDomain
 import com.mindyhsu.minweather.data.mapper.toEntity
 import com.mindyhsu.minweather.data.remote.WeatherRemoteDataSource
 import com.mindyhsu.minweather.domain.model.Coordinates
-import com.mindyhsu.minweather.domain.model.CurrentConditions
+import com.mindyhsu.minweather.domain.model.RefreshOutcome
 import com.mindyhsu.minweather.domain.model.Result
+import com.mindyhsu.minweather.domain.model.SavedCurrentConditions
 import com.mindyhsu.minweather.domain.model.WeatherSlot
 import com.mindyhsu.minweather.domain.repository.WeatherRepository
 import com.mindyhsu.minweather.utils.toOpenWeatherLanguage
@@ -31,8 +32,10 @@ class WeatherRepositoryImpl @Inject constructor(
     private val clock: Clock
 ) : WeatherRepository {
 
-    override fun observeSavedCurrentConditions(coordinates: Coordinates): Flow<CurrentConditions?> =
-        cacheDao.observeCurrentConditions(coordinates.toCacheKey()).map { it?.toDomain() }
+    override fun observeSavedCurrentConditions(coordinates: Coordinates): Flow<SavedCurrentConditions?> =
+        cacheDao.observeCurrentConditions(coordinates.toCacheKey()).map { saved ->
+            saved?.let { SavedCurrentConditions(it.toDomain(), Instant.ofEpochMilli(it.fetchedAtEpochMillis)) }
+        }
 
     override fun observeSavedForecast(coordinates: Coordinates): Flow<List<WeatherSlot>?> =
         cacheDao.observeForecast(coordinates.toCacheKey()).map { saved ->
@@ -42,7 +45,7 @@ class WeatherRepositoryImpl @Inject constructor(
                 ?.takeIf { cachePolicy.isWorthShowing(it) }
         }
 
-    override suspend fun refreshIfStale(coordinates: Coordinates): Result<Unit> {
+    override suspend fun refreshIfStale(coordinates: Coordinates): Result<RefreshOutcome> {
         val placeKey = coordinates.toCacheKey()
         val language = Locale.getDefault().toOpenWeatherLanguage()
 
@@ -50,7 +53,7 @@ class WeatherRepositoryImpl @Inject constructor(
             val current = async {
                 val fetchedAt = cacheDao.getCurrentConditionsFetchedAt(placeKey)?.let(Instant::ofEpochMilli)
                 if (fetchedAt != null && !cachePolicy.isCurrentConditionsStale(fetchedAt)) {
-                    Result.Success(Unit)
+                    Result.Success(RefreshOutcome.AlreadyUpToDate)
                 } else {
                     fetchAndSaveCurrentConditions(coordinates, placeKey, language)
                 }
@@ -58,7 +61,7 @@ class WeatherRepositoryImpl @Inject constructor(
             val forecast = async {
                 val fetchedAt = cacheDao.getForecastFetchedAt(placeKey)?.let(Instant::ofEpochMilli)
                 if (fetchedAt != null && !cachePolicy.isForecastStale(fetchedAt)) {
-                    Result.Success(Unit)
+                    Result.Success(RefreshOutcome.AlreadyUpToDate)
                 } else {
                     fetchAndSaveForecast(coordinates, placeKey, language)
                 }
@@ -68,14 +71,18 @@ class WeatherRepositoryImpl @Inject constructor(
 
         cacheDao.deleteFetchedBefore(clock.instant().minus(RETENTION).toEpochMilli())
 
-        return results.firstOrNull { it !is Result.Success } ?: Result.Success(Unit)
+        return results.firstOrNull { it !is Result.Success }
+            ?: Result.Success(
+                if (results.any { it == Result.Success(RefreshOutcome.Fetched) }) RefreshOutcome.Fetched
+                else RefreshOutcome.AlreadyUpToDate
+            )
     }
 
     private suspend fun fetchAndSaveCurrentConditions(
         coordinates: Coordinates,
         placeKey: String,
         language: String
-    ): Result<Unit> = fetch("current conditions") {
+    ): Result<RefreshOutcome> = fetch("current conditions") {
         val weather = remoteDataSource.fetchCurrentWeather(
             coordinates.latitude.toString(),
             coordinates.longitude.toString()
@@ -87,7 +94,7 @@ class WeatherRepositoryImpl @Inject constructor(
         coordinates: Coordinates,
         placeKey: String,
         language: String
-    ): Result<Unit> = fetch("forecast") {
+    ): Result<RefreshOutcome> = fetch("forecast") {
         val forecast = remoteDataSource.fetch5DaysForecast(
             coordinates.latitude.toString(),
             coordinates.longitude.toString()
@@ -98,10 +105,10 @@ class WeatherRepositoryImpl @Inject constructor(
         )
     }
 
-    private inline fun fetch(what: String, block: () -> Unit): Result<Unit> =
+    private inline fun fetch(what: String, block: () -> Unit): Result<RefreshOutcome> =
         try {
             block()
-            Result.Success(Unit)
+            Result.Success(RefreshOutcome.Fetched)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

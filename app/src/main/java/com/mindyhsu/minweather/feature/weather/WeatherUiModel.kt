@@ -8,6 +8,7 @@ import com.mindyhsu.minweather.utils.toTemperatureString
 import com.mindyhsu.minweather.utils.toUrl
 import java.time.Instant
 import java.time.LocalDateTime
+import java.time.ZonedDateTime
 import java.util.Locale
 import kotlin.math.abs
 
@@ -24,6 +25,13 @@ data class WeatherUiModel(
         atOffset(current.utcOffset).toLocalDateTime()
 
     fun getNow() = current.time.toLocalDateTime()
+
+    fun getUpdatedTime(locale: Locale, now: ZonedDateTime): String {
+        val updatedAtOnDevice = report.updatedAt.atZone(now.zone)
+        val timeText = updatedAtOnDevice.format(DateTimeFormats.time(locale))
+        return if (updatedAtOnDevice.toLocalDate() == now.toLocalDate()) timeText
+        else "${updatedAtOnDevice.format(DateTimeFormats.shortDate(locale))} $timeText"
+    }
 
     // Takes the locale from the screen, so the name follows the device language as soon as it changes
     fun getLocationName(locale: Locale): String {

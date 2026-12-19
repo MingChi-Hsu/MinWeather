@@ -10,6 +10,9 @@
     <string name="search_result_empty">找不到這個地點，請試試其他關鍵字。</string>
     <string name="weather_unavailable">無法載入天氣，請確認網路連線後再試一次。</string>
     <string name="retry">重試</string>
+    <string name="updated_at">更新於 %1$s</string>
+    <string name="refresh_failed">無法更新天氣</string>
+    <string name="weather_up_to_date">天氣已是最新</string>
 
     <!-- Content descriptions -->
     <string name="cd_search">搜尋</string>

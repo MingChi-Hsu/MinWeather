@@ -40,6 +40,7 @@ import com.mindyhsu.minweather.common.NetworkConstants
 import com.mindyhsu.minweather.utils.DateTimeFormats
 import com.mindyhsu.minweather.utils.toTemperatureString
 import com.mindyhsu.minweather.utils.toPercentage
+import java.time.ZonedDateTime
 
 @Composable
 fun WeatherScreen(
@@ -62,8 +63,10 @@ fun WeatherScreen(
             LocationHeader(
                 location = data.getLocationName(locale)
                     .ifEmpty { stringResource(id = R.string.placeholder) },
-                dateTime = data.getNow()
-                    .format(DateTimeFormats.dateTime(locale))
+                updatedTime = stringResource(
+                    id = R.string.updated_at,
+                    data.getUpdatedTime(locale, ZonedDateTime.now())
+                )
             )
         }
 
@@ -232,7 +235,7 @@ private fun OpenWeatherAttribution(modifier: Modifier = Modifier) {
 private fun LocationHeader(
     modifier: Modifier = Modifier,
     location: String,
-    dateTime: String
+    updatedTime: String
 ) {
     Column(
         modifier = modifier,
@@ -244,7 +247,7 @@ private fun LocationHeader(
         )
         Spacer(modifier = Modifier.height(dimensionResource(R.dimen.spacing_s)))
         Text(
-            text = dateTime,
+            text = updatedTime,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

@@ -8,9 +8,11 @@ import com.mindyhsu.minweather.fake.FakeWeatherRepository
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import java.time.ZonedDateTime
 import java.util.Locale
 
 /**
@@ -100,6 +102,35 @@ class WeatherUiModelTest {
         assertEquals("06:00", hours.last().timeStr)
     }
 
+    // --- getUpdatedTime() ---
+
+    @Test
+    fun `updated time today shows only the time`() {
+        val model = weatherUiModel(updatedAt = Instant.parse("2026-11-13T07:42:00Z"))
+
+        val updated = model.getUpdatedTime(Locale.UK, ZonedDateTime.of(now, utc))
+
+        assertEquals("07:42", updated)
+    }
+
+    @Test
+    fun `updated time before today also shows the date`() {
+        val model = weatherUiModel(updatedAt = Instant.parse("2026-11-12T15:42:00Z"))
+
+        val updated = model.getUpdatedTime(Locale.TRADITIONAL_CHINESE, ZonedDateTime.of(now, utc))
+
+        assertEquals("11/12 下午3:42", updated)
+    }
+
+    @Test
+    fun `updated time is in the device's time zone, not the place's`() {
+        val model = weatherUiModel(offset = utc, updatedAt = Instant.parse("2026-11-12T23:42:00Z"))
+
+        val updated = model.getUpdatedTime(Locale.UK, ZonedDateTime.of(now, taipei))
+
+        assertEquals("07:42", updated)
+    }
+
     // --- getNext5DForecast() ---
 
     @Test
@@ -164,6 +195,7 @@ class WeatherUiModelTest {
         country: String? = "GB",
         forecastItems: List<WeatherSlot> = emptyList(),
         selectedPlace: Place? = null,
+        updatedAt: Instant = now.toInstant(offset)
     ) = WeatherUiModel(
         report = WeatherReport(
             current = FakeWeatherRepository.currentConditions(
@@ -172,7 +204,8 @@ class WeatherUiModelTest {
                 cityName = name,
                 country = country
             ),
-            forecast = forecastItems
+            forecast = forecastItems,
+            updatedAt = updatedAt
         ),
         selectedPlace = selectedPlace
     )

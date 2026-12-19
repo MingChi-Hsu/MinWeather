@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.mindyhsu.minweather.data.local.MinWeatherDatabase
 import com.mindyhsu.minweather.domain.model.Coordinates
+import com.mindyhsu.minweather.domain.model.RefreshOutcome
 import com.mindyhsu.minweather.domain.model.Result
 import com.mindyhsu.minweather.fake.FakeClock
 import com.mindyhsu.minweather.data.remote.FakeWeatherRemoteDataSource
@@ -52,7 +53,7 @@ class WeatherRepositoryImplTest {
     fun `refreshing saves the weather in degrees Celsius`() = runTest {
         repository.refreshIfStale(TAIPEI_101)
 
-        assertEquals(20.0, repository.observeSavedCurrentConditions(TAIPEI_101).first()!!.temperature, 0.001)
+        assertEquals(20.0, repository.observeSavedCurrentConditions(TAIPEI_101).first()!!.conditions.temperature, 0.001)
         assertEquals(2, repository.observeSavedForecast(TAIPEI_101).first()!!.size)
     }
 
@@ -101,8 +102,43 @@ class WeatherRepositoryImplTest {
 
         repository.refreshIfStale(TAIPEI_101)
 
-        assertEquals(20.0, repository.observeSavedCurrentConditions(TAIPEI_101).first()!!.temperature, 0.001)
+        assertEquals(20.0, repository.observeSavedCurrentConditions(TAIPEI_101).first()!!.conditions.temperature, 0.001)
         assertEquals(2, repository.observeSavedForecast(TAIPEI_101).first()!!.size)
+    }
+
+    @Test
+    fun `refreshing weather fetched within 10 minutes reports it is already up to date`() = runTest {
+        repository.refreshIfStale(TAIPEI_101)
+        clock.advanceBy(Duration.ofMinutes(10))
+
+        assertEquals(Result.Success(RefreshOutcome.AlreadyUpToDate), repository.refreshIfStale(TAIPEI_101))
+    }
+
+    @Test
+    fun `refreshing reports a fetch even when only the current conditions were stale`() = runTest {
+        repository.refreshIfStale(TAIPEI_101)
+        clock.advanceBy(Duration.ofMinutes(10).plusMillis(1))
+
+        assertEquals(Result.Success(RefreshOutcome.Fetched), repository.refreshIfStale(TAIPEI_101))
+    }
+
+    @Test
+    fun `refreshing reports a fetch even when only the forecast was stale`() = runTest {
+        repository.refreshIfStale(TAIPEI_101)
+        clock.advanceBy(Duration.ofMinutes(55))
+        repository.refreshIfStale(TAIPEI_101)
+        clock.advanceBy(Duration.ofMinutes(6))
+
+        assertEquals(Result.Success(RefreshOutcome.Fetched), repository.refreshIfStale(TAIPEI_101))
+    }
+
+    @Test
+    fun `saved weather says when it was fetched`() = runTest {
+        repository.refreshIfStale(TAIPEI_101)
+        val fetchedAt = clock.instant()
+        clock.advanceBy(Duration.ofMinutes(5))
+
+        assertEquals(fetchedAt, repository.observeSavedCurrentConditions(TAIPEI_101).first()!!.updatedAt)
     }
 
     @Test
@@ -116,7 +152,7 @@ class WeatherRepositoryImplTest {
 
         repository.refreshIfStale(TAIPEI_101)
 
-        assertEquals(30.0, repository.observeSavedCurrentConditions(TAIPEI_101).first()!!.temperature, 0.001)
+        assertEquals(30.0, repository.observeSavedCurrentConditions(TAIPEI_101).first()!!.conditions.temperature, 0.001)
         assertEquals(2, repository.observeSavedForecast(TAIPEI_101).first()!!.size)
     }
 

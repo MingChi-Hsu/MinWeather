@@ -169,6 +169,145 @@ class HomeViewModelTest {
         assertTrue(state.isWeatherUnavailable)
     }
 
+    // --- Pull to refresh ---
+
+    @Test
+    fun `after pulling to refresh, the screen shows newly fetched weather`() = runTest(testDispatcher) {
+        collectUiStates()
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+
+        weatherRepository.fetchedCurrentConditions = FakeWeatherRepository.currentConditions(cityName = "Taipei")
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        assertEquals("Taipei", viewModel.weatherUiState.value.data?.current?.cityName)
+    }
+
+    @Test
+    fun `while pulling to refresh, the old weather stays with a refresh indicator instead of the loading screen`() = runTest(testDispatcher) {
+        collectUiStates()
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+        weatherRepository.refreshDelayMs = 1_000
+
+        viewModel.refresh()
+        runCurrent()
+
+        val state = viewModel.weatherUiState.value
+        assertNotNull(state.data)
+        assertTrue(state.isRefreshing)
+        assertFalse(state.isLoading)
+
+        advanceUntilIdle()
+        assertFalse(viewModel.weatherUiState.value.isRefreshing)
+    }
+
+    @Test
+    fun `a failed pull to refresh keeps the weather and says it could not update`() = runTest(testDispatcher) {
+        collectUiStates()
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+
+        weatherRepository.currentConditionsFetchFails = true
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        val state = viewModel.weatherUiState.value
+        assertNotNull(state.data)
+        assertEquals(R.string.refresh_failed, state.refreshMessageRes)
+        assertFalse(state.isRefreshing)
+    }
+
+    @Test
+    fun `a refresh message is shown once`() = runTest(testDispatcher) {
+        collectUiStates()
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+        weatherRepository.currentConditionsFetchFails = true
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        viewModel.onRefreshMessageShown()
+
+        assertNull(viewModel.weatherUiState.value.refreshMessageRes)
+    }
+
+    @Test
+    fun `failing to get the location on a pull to refresh keeps the weather`() = runTest(testDispatcher) {
+        collectUiStates()
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+
+        locationRepository.currentLocationResult = Result.Fail("Location is null")
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        val state = viewModel.weatherUiState.value
+        assertNotNull(state.data)
+        assertEquals(R.string.refresh_failed, state.refreshMessageRes)
+    }
+
+    @Test
+    fun `pulling to refresh retries getting the location after it failed`() = runTest(testDispatcher) {
+        locationRepository.currentLocationResult = Result.Fail("Location is null")
+        collectUiStates()
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+
+        locationRepository.currentLocationResult = Result.Success(Coordinates(latitude = 0.0, longitude = 0.0))
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        val state = viewModel.weatherUiState.value
+        assertNotNull(state.data)
+        assertNull(state.locationDesRes)
+    }
+
+    @Test
+    fun `a failed automatic update shows no could not update message`() = runTest(testDispatcher) {
+        val here = Coordinates(latitude = 0.0, longitude = 0.0)
+        weatherRepository.save(here, FakeWeatherRepository.currentConditions(), emptyList())
+        weatherRepository.currentConditionsFetchFails = true
+        collectUiStates()
+
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+
+        val state = viewModel.weatherUiState.value
+        assertNotNull(state.data)
+        assertNull(state.refreshMessageRes)
+    }
+
+    @Test
+    fun `pulling to refresh weather that is already up to date says so`() = runTest(testDispatcher) {
+        collectUiStates()
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+
+        weatherRepository.savedWeatherIsUpToDate = true
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        val state = viewModel.weatherUiState.value
+        assertNotNull(state.data)
+        assertEquals(R.string.weather_up_to_date, state.refreshMessageRes)
+    }
+
+    @Test
+    fun `an automatic update that fetches nothing shows no message`() = runTest(testDispatcher) {
+        weatherRepository.save(Coordinates(latitude = 0.0, longitude = 0.0), FakeWeatherRepository.currentConditions(), emptyList())
+        weatherRepository.savedWeatherIsUpToDate = true
+        collectUiStates()
+
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+
+        val state = viewModel.weatherUiState.value
+        assertNotNull(state.data)
+        assertNull(state.refreshMessageRes)
+    }
+
     // --- Search results ---
 
     @Test
