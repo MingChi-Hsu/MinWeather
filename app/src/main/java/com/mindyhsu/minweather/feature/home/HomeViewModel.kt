@@ -54,10 +54,10 @@ class HomeViewModel @Inject constructor(
     private val _locationDesRes = MutableStateFlow<Int?>(null)
     private val _isLoading = MutableStateFlow(false)
     private val _isWeatherUnavailable = MutableStateFlow(false)
-    private val _userRefresh = MutableStateFlow(UserRefresh())
+    private val _userRefresh = MutableStateFlow(UserRefresh.Idle)
 
     private var lastWeatherRequest: WeatherRequest? = null
-    private var weatherJob: Job? = null
+    private var observeWeatherJob: Job? = null
 
     val weatherUiState: StateFlow<WeatherUiState> =
         combine(
@@ -72,8 +72,8 @@ class HomeViewModel @Inject constructor(
                 locationDesRes = desRes,
                 isLoading = isLoading,
                 isWeatherUnavailable = isWeatherUnavailable,
-                isRefreshing = userRefresh.inProgress,
-                showRefreshFailed = userRefresh.failed
+                isRefreshing = userRefresh == UserRefresh.InProgress,
+                showRefreshFailed = userRefresh == UserRefresh.Failed
             )
         }.stateIn(
             scope = viewModelScope,
@@ -158,7 +158,7 @@ class HomeViewModel @Inject constructor(
             // Called on every ON_START, so skip if weather is already shown (e.g. a searched city),
             // loading, or failed with a retry button on screen
             if (_weatherUiModel.value != null || _isLoading.value || _isWeatherUnavailable.value ||
-                _userRefresh.value.inProgress
+                _userRefresh.value == UserRefresh.InProgress
             ) return
             _locationDesRes.value = null
             loadWeather(WeatherRequest.CurrentLocation)
@@ -176,20 +176,19 @@ class HomeViewModel @Inject constructor(
     }
 
     fun onRefreshFailureShown() {
-        _userRefresh.value = _userRefresh.value.copy(failed = false)
+        _userRefresh.compareAndSet(UserRefresh.Failed, UserRefresh.Idle)
     }
 
-    // Never completes: the screen follows the saved weather until the next request cancels it
     private fun loadWeather(request: WeatherRequest, isUserRefresh: Boolean = false) {
         lastWeatherRequest = request
-        weatherJob?.cancel()
-        _userRefresh.value = UserRefresh(inProgress = isUserRefresh)
+        observeWeatherJob?.cancel()
+        _userRefresh.value = if (isUserRefresh) UserRefresh.InProgress else UserRefresh.Idle
         if (!isUserRefresh) {
             _isWeatherUnavailable.value = false
             _isLoading.value = true
         }
 
-        weatherJob = viewModelScope.launch {
+        observeWeatherJob = viewModelScope.launch {
             Timber.i("[HomeViewModel] loading weather for ${request.logName}")
             when (request) {
                 WeatherRequest.CurrentLocation -> getCurrentLocationWeather(forceRefresh = isUserRefresh).collect { result ->
@@ -224,7 +223,8 @@ class HomeViewModel @Inject constructor(
         _isWeatherUnavailable.value = false
         _isLoading.value = false
         if (refresh != Refresh.InProgress) {
-            _userRefresh.value = UserRefresh(failed = isUserRefresh && refresh == Refresh.Failed)
+            _userRefresh.value =
+                if (isUserRefresh && refresh == Refresh.Failed) UserRefresh.Failed else UserRefresh.Idle
         }
     }
 
@@ -232,13 +232,14 @@ class HomeViewModel @Inject constructor(
         _weatherUiModel.value = null
         _isLoading.value = false
         _isWeatherUnavailable.value = true
-        _userRefresh.value = UserRefresh()
+        _userRefresh.value = UserRefresh.Idle
     }
 
     private fun showLocationUnavailable(isUserRefresh: Boolean) {
         _isLoading.value = false
         _locationDesRes.value = R.string.location_status_unable
-        _userRefresh.value = UserRefresh(failed = isUserRefresh && _weatherUiModel.value != null)
+        _userRefresh.value =
+            if (isUserRefresh && _weatherUiModel.value != null) UserRefresh.Failed else UserRefresh.Idle
     }
 
     fun onSearchTextChange(text: String) {
@@ -254,7 +255,7 @@ class HomeViewModel @Inject constructor(
         exitSearchMode()
     }
 
-    private data class UserRefresh(val inProgress: Boolean = false, val failed: Boolean = false)
+    private enum class UserRefresh { Idle, InProgress, Failed }
 
     private sealed interface WeatherRequest {
         val logName: String
