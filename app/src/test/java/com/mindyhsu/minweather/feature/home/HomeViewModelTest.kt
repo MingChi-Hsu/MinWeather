@@ -172,7 +172,7 @@ class HomeViewModelTest {
     // --- Pull to refresh ---
 
     @Test
-    fun `pulling to refresh fetches the weather on screen again`() = runTest(testDispatcher) {
+    fun `after pulling to refresh, the screen shows newly fetched weather`() = runTest(testDispatcher) {
         collectUiStates()
         viewModel.handlePermissionResult(isGranted = true)
         advanceUntilIdle()
@@ -186,7 +186,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `pulling to refresh keeps the weather on screen instead of the loading screen`() = runTest(testDispatcher) {
+    fun `while pulling to refresh, the old weather stays with a refresh indicator instead of the loading screen`() = runTest(testDispatcher) {
         collectUiStates()
         viewModel.handlePermissionResult(isGranted = true)
         advanceUntilIdle()

@@ -228,7 +228,6 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    // Clears the previous place's weather, so it is not mistaken for the place that failed
     private fun showWeatherUnavailable() {
         _weatherUiModel.value = null
         _isLoading.value = false

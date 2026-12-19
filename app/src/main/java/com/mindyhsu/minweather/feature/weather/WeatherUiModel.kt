@@ -27,10 +27,10 @@ data class WeatherUiModel(
     fun getNow() = current.time.toLocalDateTime()
 
     fun getUpdatedTime(locale: Locale, now: ZonedDateTime): String {
-        val updated = report.updatedAt.atZone(now.zone)
-        val time = updated.format(DateTimeFormats.time(locale))
-        return if (updated.toLocalDate() == now.toLocalDate()) time
-        else "${updated.format(DateTimeFormats.shortDate(locale))} $time"
+        val updatedAtOnDevice = report.updatedAt.atZone(now.zone)
+        val timeText = updatedAtOnDevice.format(DateTimeFormats.time(locale))
+        return if (updatedAtOnDevice.toLocalDate() == now.toLocalDate()) timeText
+        else "${updatedAtOnDevice.format(DateTimeFormats.shortDate(locale))} $timeText"
     }
 
     // Takes the locale from the screen, so the name follows the device language as soon as it changes
