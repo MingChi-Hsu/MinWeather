@@ -8,6 +8,7 @@ import com.mindyhsu.minweather.data.mapper.toDomain
 import com.mindyhsu.minweather.data.mapper.toEntity
 import com.mindyhsu.minweather.data.remote.WeatherRemoteDataSource
 import com.mindyhsu.minweather.domain.model.Coordinates
+import com.mindyhsu.minweather.domain.model.RefreshOutcome
 import com.mindyhsu.minweather.domain.model.Result
 import com.mindyhsu.minweather.domain.model.SavedCurrentConditions
 import com.mindyhsu.minweather.domain.model.WeatherSlot
@@ -44,29 +45,23 @@ class WeatherRepositoryImpl @Inject constructor(
                 ?.takeIf { cachePolicy.isWorthShowing(it) }
         }
 
-    override suspend fun refreshIfStale(coordinates: Coordinates): Result<Unit> =
-        update(coordinates, onlyIfStale = true)
-
-    override suspend fun refresh(coordinates: Coordinates): Result<Unit> =
-        update(coordinates, onlyIfStale = false)
-
-    private suspend fun update(coordinates: Coordinates, onlyIfStale: Boolean): Result<Unit> {
+    override suspend fun refreshIfStale(coordinates: Coordinates): Result<RefreshOutcome> {
         val placeKey = coordinates.toCacheKey()
         val language = Locale.getDefault().toOpenWeatherLanguage()
 
         val results = coroutineScope {
             val current = async {
                 val fetchedAt = cacheDao.getCurrentConditionsFetchedAt(placeKey)?.let(Instant::ofEpochMilli)
-                if (onlyIfStale && fetchedAt != null && !cachePolicy.isCurrentConditionsStale(fetchedAt)) {
-                    Result.Success(Unit)
+                if (fetchedAt != null && !cachePolicy.isCurrentConditionsStale(fetchedAt)) {
+                    Result.Success(RefreshOutcome.AlreadyUpToDate)
                 } else {
                     fetchAndSaveCurrentConditions(coordinates, placeKey, language)
                 }
             }
             val forecast = async {
                 val fetchedAt = cacheDao.getForecastFetchedAt(placeKey)?.let(Instant::ofEpochMilli)
-                if (onlyIfStale && fetchedAt != null && !cachePolicy.isForecastStale(fetchedAt)) {
-                    Result.Success(Unit)
+                if (fetchedAt != null && !cachePolicy.isForecastStale(fetchedAt)) {
+                    Result.Success(RefreshOutcome.AlreadyUpToDate)
                 } else {
                     fetchAndSaveForecast(coordinates, placeKey, language)
                 }
@@ -76,14 +71,18 @@ class WeatherRepositoryImpl @Inject constructor(
 
         cacheDao.deleteFetchedBefore(clock.instant().minus(RETENTION).toEpochMilli())
 
-        return results.firstOrNull { it !is Result.Success } ?: Result.Success(Unit)
+        return results.firstOrNull { it !is Result.Success }
+            ?: Result.Success(
+                if (results.any { it == Result.Success(RefreshOutcome.Fetched) }) RefreshOutcome.Fetched
+                else RefreshOutcome.AlreadyUpToDate
+            )
     }
 
     private suspend fun fetchAndSaveCurrentConditions(
         coordinates: Coordinates,
         placeKey: String,
         language: String
-    ): Result<Unit> = fetch("current conditions") {
+    ): Result<RefreshOutcome> = fetch("current conditions") {
         val weather = remoteDataSource.fetchCurrentWeather(
             coordinates.latitude.toString(),
             coordinates.longitude.toString()
@@ -95,7 +94,7 @@ class WeatherRepositoryImpl @Inject constructor(
         coordinates: Coordinates,
         placeKey: String,
         language: String
-    ): Result<Unit> = fetch("forecast") {
+    ): Result<RefreshOutcome> = fetch("forecast") {
         val forecast = remoteDataSource.fetch5DaysForecast(
             coordinates.latitude.toString(),
             coordinates.longitude.toString()
@@ -106,10 +105,10 @@ class WeatherRepositoryImpl @Inject constructor(
         )
     }
 
-    private inline fun fetch(what: String, block: () -> Unit): Result<Unit> =
+    private inline fun fetch(what: String, block: () -> Unit): Result<RefreshOutcome> =
         try {
             block()
-            Result.Success(Unit)
+            Result.Success(RefreshOutcome.Fetched)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

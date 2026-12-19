@@ -181,7 +181,6 @@ class HomeViewModelTest {
         viewModel.refresh()
         advanceUntilIdle()
 
-        assertEquals(1, weatherRepository.forcedRefreshCalls)
         assertEquals("Taipei", viewModel.weatherUiState.value.data?.current?.cityName)
     }
 
@@ -216,12 +215,12 @@ class HomeViewModelTest {
 
         val state = viewModel.weatherUiState.value
         assertNotNull(state.data)
-        assertTrue(state.showRefreshFailed)
+        assertEquals(R.string.refresh_failed, state.refreshMessageRes)
         assertFalse(state.isRefreshing)
     }
 
     @Test
-    fun `the could not update message is shown once`() = runTest(testDispatcher) {
+    fun `a refresh message is shown once`() = runTest(testDispatcher) {
         collectUiStates()
         viewModel.handlePermissionResult(isGranted = true)
         advanceUntilIdle()
@@ -229,9 +228,9 @@ class HomeViewModelTest {
         viewModel.refresh()
         advanceUntilIdle()
 
-        viewModel.onRefreshFailureShown()
+        viewModel.onRefreshMessageShown()
 
-        assertFalse(viewModel.weatherUiState.value.showRefreshFailed)
+        assertNull(viewModel.weatherUiState.value.refreshMessageRes)
     }
 
     @Test
@@ -246,7 +245,7 @@ class HomeViewModelTest {
 
         val state = viewModel.weatherUiState.value
         assertNotNull(state.data)
-        assertTrue(state.showRefreshFailed)
+        assertEquals(R.string.refresh_failed, state.refreshMessageRes)
     }
 
     @Test
@@ -277,7 +276,36 @@ class HomeViewModelTest {
 
         val state = viewModel.weatherUiState.value
         assertNotNull(state.data)
-        assertFalse(state.showRefreshFailed)
+        assertNull(state.refreshMessageRes)
+    }
+
+    @Test
+    fun `pulling to refresh weather that is already up to date says so`() = runTest(testDispatcher) {
+        collectUiStates()
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+
+        weatherRepository.savedWeatherIsUpToDate = true
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        val state = viewModel.weatherUiState.value
+        assertNotNull(state.data)
+        assertEquals(R.string.weather_up_to_date, state.refreshMessageRes)
+    }
+
+    @Test
+    fun `an automatic update that fetches nothing shows no message`() = runTest(testDispatcher) {
+        weatherRepository.save(Coordinates(latitude = 0.0, longitude = 0.0), FakeWeatherRepository.currentConditions(), emptyList())
+        weatherRepository.savedWeatherIsUpToDate = true
+        collectUiStates()
+
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+
+        val state = viewModel.weatherUiState.value
+        assertNotNull(state.data)
+        assertNull(state.refreshMessageRes)
     }
 
     // --- Search results ---

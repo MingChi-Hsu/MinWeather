@@ -45,14 +45,14 @@ fun HomeScreen(
     onSearchResultClick: (Place) -> Unit,
     onRetry: () -> Unit,
     onRefresh: () -> Unit,
-    onRefreshFailureShown: () -> Unit
+    onRefreshMessageShown: () -> Unit
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
-    val refreshFailedMessage = stringResource(id = R.string.refresh_failed)
-    LaunchedEffect(weatherUiState.showRefreshFailed) {
-        if (weatherUiState.showRefreshFailed) {
-            snackbarHostState.showSnackbar(refreshFailedMessage)
-            onRefreshFailureShown()
+    val refreshMessage = weatherUiState.refreshMessageRes?.let { stringResource(id = it) }
+    LaunchedEffect(refreshMessage) {
+        if (refreshMessage != null) {
+            snackbarHostState.showSnackbar(refreshMessage)
+            onRefreshMessageShown()
         }
     }
 

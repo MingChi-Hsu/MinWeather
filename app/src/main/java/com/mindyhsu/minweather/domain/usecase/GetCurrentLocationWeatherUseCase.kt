@@ -13,7 +13,7 @@ class GetCurrentLocationWeatherUseCase @Inject constructor(
     private val locationRepository: LocationRepository,
     private val getWeather: GetWeatherUseCase
 ) {
-    operator fun invoke(forceRefresh: Boolean = false): Flow<CurrentLocationWeather> = flow {
+    operator fun invoke(): Flow<CurrentLocationWeather> = flow {
         emit(CurrentLocationWeather.Loading)
 
         val location = locationRepository.getCurrentLocation()
@@ -23,7 +23,7 @@ class GetCurrentLocationWeatherUseCase @Inject constructor(
         }
 
         emitAll(
-            getWeather(location.data, forceRefresh).map { update ->
+            getWeather(location.data).map { update ->
                 when (update) {
                     WeatherUpdate.Loading -> CurrentLocationWeather.Loading
                     is WeatherUpdate.Available -> CurrentLocationWeather.Available(update.report, update.refresh)

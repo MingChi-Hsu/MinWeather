@@ -58,6 +58,6 @@ fun HomeRoute(
         onSearchResultClick = viewModel::onResultClick,
         onRetry = viewModel::retry,
         onRefresh = viewModel::refresh,
-        onRefreshFailureShown = viewModel::onRefreshFailureShown
+        onRefreshMessageShown = viewModel::onRefreshMessageShown
     )
 }

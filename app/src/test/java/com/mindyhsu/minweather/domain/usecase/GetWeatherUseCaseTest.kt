@@ -53,23 +53,14 @@ class GetWeatherUseCaseTest {
     }
 
     @Test
-    fun `a forced update fetches even when the saved weather is recent`() = runTest {
+    fun `an update that fetches nothing reports the weather is already up to date`() = runTest {
         repository.save(PLACE, SAVED_CURRENT, emptyList(), SAVED_AT)
+        repository.savedWeatherIsUpToDate = true
 
-        collectUpdates(forceRefresh = true)
+        val updates = collectUpdates()
         finishUpdate()
 
-        assertEquals(1, repository.forcedRefreshCalls)
-    }
-
-    @Test
-    fun `a normal update only fetches stale weather`() = runTest {
-        repository.save(PLACE, SAVED_CURRENT, emptyList(), SAVED_AT)
-
-        collectUpdates()
-        finishUpdate()
-
-        assertEquals(0, repository.forcedRefreshCalls)
+        assertEquals(available(SAVED_REPORT, Refresh.AlreadyUpToDate), updates.last())
     }
 
     @Test
@@ -121,9 +112,9 @@ class GetWeatherUseCaseTest {
         runCurrent()
     }
 
-    private fun TestScope.collectUpdates(forceRefresh: Boolean = false): List<WeatherUpdate> {
+    private fun TestScope.collectUpdates(): List<WeatherUpdate> {
         val updates = mutableListOf<WeatherUpdate>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { useCase(PLACE, forceRefresh).toList(updates) }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { useCase(PLACE).toList(updates) }
         return updates
     }
 

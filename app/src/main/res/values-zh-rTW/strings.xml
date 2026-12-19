@@ -12,6 +12,7 @@
     <string name="retry">重試</string>
     <string name="updated_at">更新於 %1$s</string>
     <string name="refresh_failed">無法更新天氣</string>
+    <string name="weather_up_to_date">天氣已是最新</string>
 
     <!-- Content descriptions -->
     <string name="cd_search">搜尋</string>

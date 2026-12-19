@@ -1,6 +1,7 @@
 package com.mindyhsu.minweather.domain.usecase
 
 import com.mindyhsu.minweather.domain.model.Coordinates
+import com.mindyhsu.minweather.domain.model.RefreshOutcome
 import com.mindyhsu.minweather.domain.model.Result
 import com.mindyhsu.minweather.domain.model.WeatherReport
 import com.mindyhsu.minweather.domain.repository.WeatherRepository
@@ -15,12 +16,15 @@ import javax.inject.Inject
 class GetWeatherUseCase @Inject constructor(
     private val weatherRepository: WeatherRepository
 ) {
-    operator fun invoke(coordinates: Coordinates, forceRefresh: Boolean = false): Flow<WeatherUpdate> = channelFlow {
+    operator fun invoke(coordinates: Coordinates): Flow<WeatherUpdate> = channelFlow {
         val refresh = MutableStateFlow(Refresh.InProgress)
         launch {
-            val result = if (forceRefresh) weatherRepository.refresh(coordinates)
-            else weatherRepository.refreshIfStale(coordinates)
-            refresh.value = if (result is Result.Success) Refresh.Succeeded else Refresh.Failed
+            val result = weatherRepository.refreshIfStale(coordinates)
+            refresh.value = when {
+                result !is Result.Success -> Refresh.Failed
+                result.data == RefreshOutcome.AlreadyUpToDate -> Refresh.AlreadyUpToDate
+                else -> Refresh.Succeeded
+            }
         }
 
         combine(
@@ -43,7 +47,7 @@ class GetWeatherUseCase @Inject constructor(
     }
 }
 
-enum class Refresh { InProgress, Succeeded, Failed }
+enum class Refresh { InProgress, Succeeded, AlreadyUpToDate, Failed }
 
 sealed interface WeatherUpdate {
     data object Loading : WeatherUpdate

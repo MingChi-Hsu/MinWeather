@@ -22,6 +22,7 @@
     <string name="retry">Retry</string>
     <string name="updated_at">Updated %1$s</string>
     <string name="refresh_failed">Unable to update the weather</string>
+    <string name="weather_up_to_date">The weather is up to date</string>
 
     <!-- Required wording from OpenWeather, keep in English -->
     <string name="openweather_attribution" translatable="false">Weather data provided by OpenWeather</string>

@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
@@ -73,7 +74,11 @@ class HomeViewModel @Inject constructor(
                 isLoading = isLoading,
                 isWeatherUnavailable = isWeatherUnavailable,
                 isRefreshing = userRefresh == UserRefresh.InProgress,
-                showRefreshFailed = userRefresh == UserRefresh.Failed
+                refreshMessageRes = when (userRefresh) {
+                    UserRefresh.Failed -> R.string.refresh_failed
+                    UserRefresh.AlreadyUpToDate -> R.string.weather_up_to_date
+                    UserRefresh.Idle, UserRefresh.InProgress -> null
+                }
             )
         }.stateIn(
             scope = viewModelScope,
@@ -175,8 +180,8 @@ class HomeViewModel @Inject constructor(
         lastWeatherRequest?.let { loadWeather(it, isUserRefresh = true) }
     }
 
-    fun onRefreshFailureShown() {
-        _userRefresh.compareAndSet(UserRefresh.Failed, UserRefresh.Idle)
+    fun onRefreshMessageShown() {
+        _userRefresh.update { if (it == UserRefresh.InProgress) it else UserRefresh.Idle }
     }
 
     private fun loadWeather(request: WeatherRequest, isUserRefresh: Boolean = false) {
@@ -191,7 +196,7 @@ class HomeViewModel @Inject constructor(
         observeWeatherJob = viewModelScope.launch {
             Timber.i("[HomeViewModel] loading weather for ${request.logName}")
             when (request) {
-                WeatherRequest.CurrentLocation -> getCurrentLocationWeather(forceRefresh = isUserRefresh).collect { result ->
+                WeatherRequest.CurrentLocation -> getCurrentLocationWeather().collect { result ->
                     when (result) {
                         CurrentLocationWeather.Loading -> showLoading(isUserRefresh)
                         is CurrentLocationWeather.Available ->
@@ -201,7 +206,7 @@ class HomeViewModel @Inject constructor(
                     }
                 }
 
-                is WeatherRequest.SelectedPlace -> getWeather(request.place.coordinates, forceRefresh = isUserRefresh).collect { update ->
+                is WeatherRequest.SelectedPlace -> getWeather(request.place.coordinates).collect { update ->
                     when (update) {
                         WeatherUpdate.Loading -> showLoading(isUserRefresh)
                         is WeatherUpdate.Available ->
@@ -223,8 +228,12 @@ class HomeViewModel @Inject constructor(
         _isWeatherUnavailable.value = false
         _isLoading.value = false
         if (refresh != Refresh.InProgress) {
-            _userRefresh.value =
-                if (isUserRefresh && refresh == Refresh.Failed) UserRefresh.Failed else UserRefresh.Idle
+            _userRefresh.value = when {
+                !isUserRefresh -> UserRefresh.Idle
+                refresh == Refresh.Failed -> UserRefresh.Failed
+                refresh == Refresh.AlreadyUpToDate -> UserRefresh.AlreadyUpToDate
+                else -> UserRefresh.Idle
+            }
         }
     }
 
@@ -255,7 +264,7 @@ class HomeViewModel @Inject constructor(
         exitSearchMode()
     }
 
-    private enum class UserRefresh { Idle, InProgress, Failed }
+    private enum class UserRefresh { Idle, InProgress, Failed, AlreadyUpToDate }
 
     private sealed interface WeatherRequest {
         val logName: String

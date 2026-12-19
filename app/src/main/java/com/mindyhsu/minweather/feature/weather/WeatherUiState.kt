@@ -6,5 +6,5 @@ data class WeatherUiState(
     val isLoading: Boolean = false,
     val isWeatherUnavailable: Boolean = false,
     val isRefreshing: Boolean = false,
-    val showRefreshFailed: Boolean = false
+    val refreshMessageRes: Int? = null
 )

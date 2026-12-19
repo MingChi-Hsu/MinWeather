@@ -2,6 +2,7 @@ package com.mindyhsu.minweather.fake
 
 import com.mindyhsu.minweather.domain.model.Coordinates
 import com.mindyhsu.minweather.domain.model.CurrentConditions
+import com.mindyhsu.minweather.domain.model.RefreshOutcome
 import com.mindyhsu.minweather.domain.model.Result
 import com.mindyhsu.minweather.domain.model.SavedCurrentConditions
 import com.mindyhsu.minweather.domain.model.WeatherSlot
@@ -23,14 +24,12 @@ class FakeWeatherRepository : WeatherRepository {
     var fetchedForecast: List<WeatherSlot> = emptyList()
     var currentConditionsFetchFails = false
     var forecastFetchFails = false
+    var savedWeatherIsUpToDate = false
 
     // Like a real network call, the refresh can end after the caller has moved on
     var refreshDelayMs = 0L
 
     var refreshCalls = 0
-        private set
-
-    var forcedRefreshCalls = 0
         private set
 
     fun save(
@@ -48,9 +47,10 @@ class FakeWeatherRepository : WeatherRepository {
 
     override fun observeSavedForecast(coordinates: Coordinates): Flow<List<WeatherSlot>?> = forecastOf(coordinates)
 
-    override suspend fun refreshIfStale(coordinates: Coordinates): Result<Unit> {
+    override suspend fun refreshIfStale(coordinates: Coordinates): Result<RefreshOutcome> {
         refreshCalls++
         delay(refreshDelayMs.milliseconds)
+        if (savedWeatherIsUpToDate) return Result.Success(RefreshOutcome.AlreadyUpToDate)
 
         if (!currentConditionsFetchFails) {
             currentConditionsOf(coordinates).value = SavedCurrentConditions(fetchedCurrentConditions, fetchedAt)
@@ -58,12 +58,7 @@ class FakeWeatherRepository : WeatherRepository {
         if (!forecastFetchFails) forecastOf(coordinates).value = fetchedForecast
 
         return if (currentConditionsFetchFails || forecastFetchFails) Result.Error(Exception("Network error"))
-        else Result.Success(Unit)
-    }
-
-    override suspend fun refresh(coordinates: Coordinates): Result<Unit> {
-        forcedRefreshCalls++
-        return refreshIfStale(coordinates)
+        else Result.Success(RefreshOutcome.Fetched)
     }
 
     private fun currentConditionsOf(coordinates: Coordinates) =

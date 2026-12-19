@@ -1,6 +1,7 @@
 package com.mindyhsu.minweather.domain.repository
 
 import com.mindyhsu.minweather.domain.model.Coordinates
+import com.mindyhsu.minweather.domain.model.RefreshOutcome
 import com.mindyhsu.minweather.domain.model.Result
 import com.mindyhsu.minweather.domain.model.SavedCurrentConditions
 import com.mindyhsu.minweather.domain.model.WeatherSlot
@@ -11,7 +12,5 @@ interface WeatherRepository {
 
     fun observeSavedForecast(coordinates: Coordinates): Flow<List<WeatherSlot>?>
 
-    suspend fun refreshIfStale(coordinates: Coordinates): Result<Unit>
-
-    suspend fun refresh(coordinates: Coordinates): Result<Unit>
+    suspend fun refreshIfStale(coordinates: Coordinates): Result<RefreshOutcome>
 }
