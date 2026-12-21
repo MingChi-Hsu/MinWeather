@@ -14,6 +14,8 @@ class LocationRepositoryImpl @Inject constructor(
     private val locationDataSource: LocationDataSource
 ) : LocationRepository {
 
+    override fun isLocationEnabled(): Boolean = locationDataSource.isLocationEnabled()
+
     override suspend fun getCurrentLocation(): Result<Coordinates> {
         return when (val result = locationDataSource.getCurrentLocation()) {
             is Result.Success -> Result.Success(

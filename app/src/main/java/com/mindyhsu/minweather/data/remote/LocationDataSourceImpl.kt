@@ -2,6 +2,8 @@ package com.mindyhsu.minweather.data.remote
 
 import android.annotation.SuppressLint
 import android.location.Location
+import android.location.LocationManager
+import androidx.core.location.LocationManagerCompat
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
@@ -16,8 +18,11 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class LocationDataSourceImpl @Inject constructor(
     private val locationClient: FusedLocationProviderClient,
+    private val locationManager: LocationManager,
     private val apiService: WeatherApiService
 ) : LocationDataSource {
+
+    override fun isLocationEnabled(): Boolean = LocationManagerCompat.isLocationEnabled(locationManager)
 
     override suspend fun getCurrentLocation(): Result<Location> =
         // The location task may never complete (e.g. permission granted while the app is running),

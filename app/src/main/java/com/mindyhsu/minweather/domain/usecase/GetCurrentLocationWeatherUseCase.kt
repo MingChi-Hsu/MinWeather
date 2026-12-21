@@ -16,6 +16,11 @@ class GetCurrentLocationWeatherUseCase @Inject constructor(
     operator fun invoke(): Flow<CurrentLocationWeather> = flow {
         emit(CurrentLocationWeather.Loading)
 
+        if (!locationRepository.isLocationEnabled()) {
+            emit(CurrentLocationWeather.LocationOff)
+            return@flow
+        }
+
         val location = locationRepository.getCurrentLocation()
         if (location !is Result.Success) {
             emit(CurrentLocationWeather.LocationUnavailable)
@@ -37,6 +42,7 @@ class GetCurrentLocationWeatherUseCase @Inject constructor(
 sealed interface CurrentLocationWeather {
     data object Loading : CurrentLocationWeather
     data class Available(val report: WeatherReport, val refresh: Refresh) : CurrentLocationWeather
+    data object LocationOff : CurrentLocationWeather
     data object LocationUnavailable : CurrentLocationWeather
     data object WeatherUnavailable : CurrentLocationWeather
 }

@@ -1,6 +1,10 @@
 <resources>
     <string name="app_name" translatable="false">MinWeather</string>
-    <string name="location_status_unable">Unable to access location, update location permissions in settings to get weather information of your location.</string>
+    <string name="location_permission_needed">Location permission is needed to show the weather where you are.</string>
+    <string name="allow_location_permission">Allow location access</string>
+    <string name="location_off">Location is turned off on your phone. Turn it on to get the weather where you are.</string>
+    <string name="turn_on_location">Turn on location</string>
+    <string name="location_unavailable">Unable to get your location right now. Please try again later.</string>
     <string name="two_parameters_with_comma" translatable="false">%1$s, %2$s</string>
     <string name="two_parameters_with_slash" translatable="false">%1$s / %2$s</string>
     <string name="two_parameters_with_space" translatable="false">%1$s %2$s</string>
