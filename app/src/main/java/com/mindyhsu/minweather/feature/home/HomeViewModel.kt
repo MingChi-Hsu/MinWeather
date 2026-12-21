@@ -269,6 +269,21 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    fun onCurrentLocationClick(hasLocationPermission: Boolean) {
+        exitSearchMode()
+        _weatherUiModel.value = null
+        if (hasLocationPermission) {
+            loadWeather(WeatherRequest.CurrentLocation)
+        } else {
+            observeWeatherJob?.cancel()
+            lastWeatherRequest = WeatherRequest.CurrentLocation
+            _isLoading.value = false
+            _isWeatherUnavailable.value = false
+            _userRefresh.value = UserRefresh.Idle
+            _locationStatus.value = LocationStatus.PermissionDenied
+        }
+    }
+
     fun onResultClick(item: Place) {
         viewModelScope.launch { recentPlaceRepository.addRecentPlace(item) }
         loadWeather(WeatherRequest.SelectedPlace(item))

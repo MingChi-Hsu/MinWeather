@@ -443,6 +443,65 @@ class HomeViewModelTest {
         assertFalse(state.isWeatherUnavailable)
     }
 
+    // --- Choosing the current location in search ---
+
+    @Test
+    fun `choosing the current location after a picked place shows the weather where the user is`() = runTest(testDispatcher) {
+        collectUiStates()
+        viewModel.onResultClick(place("Zhongli District", "TW", Coordinates(latitude = 1.0, longitude = 1.0)))
+        advanceUntilIdle()
+        viewModel.enterSearchMode()
+
+        viewModel.onCurrentLocationClick(hasLocationPermission = true)
+        advanceUntilIdle()
+
+        assertEquals("London", viewModel.weatherUiState.value.data?.getLocationName(Locale.UK))
+        assertFalse(viewModel.isSearchMode.value)
+    }
+
+    @Test
+    fun `choosing the current location without permission asks for it instead of keeping the place before`() = runTest(testDispatcher) {
+        collectUiStates()
+        viewModel.onResultClick(place("Zhongli District", "TW"))
+        advanceUntilIdle()
+
+        viewModel.onCurrentLocationClick(hasLocationPermission = false)
+        advanceUntilIdle()
+
+        val state = viewModel.weatherUiState.value
+        assertNull(state.data)
+        assertEquals(LocationStatus.PermissionDenied, state.locationStatus)
+        assertEquals(0, locationRepository.currentLocationRequests)
+    }
+
+    @Test
+    fun `granting permission after choosing the current location without it loads the weather where the user is`() = runTest(testDispatcher) {
+        collectUiStates()
+        viewModel.onResultClick(place("Zhongli District", "TW"))
+        advanceUntilIdle()
+        viewModel.onCurrentLocationClick(hasLocationPermission = false)
+
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+
+        assertEquals("London", viewModel.weatherUiState.value.data?.getLocationName(Locale.UK))
+    }
+
+    @Test
+    fun `choosing the current location while location is off asks to turn it on instead of keeping the place before`() = runTest(testDispatcher) {
+        collectUiStates()
+        viewModel.onResultClick(place("Zhongli District", "TW"))
+        advanceUntilIdle()
+        locationRepository.locationEnabled = false
+
+        viewModel.onCurrentLocationClick(hasLocationPermission = true)
+        advanceUntilIdle()
+
+        val state = viewModel.weatherUiState.value
+        assertNull(state.data)
+        assertEquals(LocationStatus.LocationOff, state.locationStatus)
+    }
+
     // --- Search typing ---
     // Which text is long enough is the use case's rule, tested in SearchPlacesUseCaseTest
 

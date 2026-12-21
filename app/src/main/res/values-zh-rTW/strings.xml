@@ -10,6 +10,7 @@
     <string name="wind_speed">風速</string>
     <string name="visibility">能見度</string>
     <string name="sunrise_and_sunset">日出 / 日落</string>
+    <string name="current_location">目前位置</string>
     <string name="search_placeholder">搜尋地點</string>
     <string name="search_result_empty">找不到這個地點，請試試其他關鍵字</string>
     <string name="weather_unavailable">無法載入天氣，請確認網路連線後再試一次</string>
