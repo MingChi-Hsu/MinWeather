@@ -67,6 +67,25 @@ data class WeatherUiModel(
             }
     }
 
+    fun getTodayHighLow(): TemperatureRange {
+        val today = getNow().toLocalDate()
+        val slotsByDate = report.forecast.groupBy { it.time.toLocalDateTime().toLocalDate() }
+        val remainingSlotsToday = slotsByDate[today].orEmpty()
+        val nextDaySlots = slotsByDate.filterKeys { it.isAfter(today) }.minByOrNull { it.key }?.value
+
+        return when {
+            remainingSlotsToday.isNotEmpty() -> TemperatureRange(
+                low = minOf(current.temperature, remainingSlotsToday.minOf { it.minTemperature }),
+                high = maxOf(current.temperature, remainingSlotsToday.maxOf { it.maxTemperature })
+            )
+            nextDaySlots != null -> TemperatureRange(
+                low = nextDaySlots.minOf { it.minTemperature },
+                high = nextDaySlots.maxOf { it.maxTemperature }
+            )
+            else -> TemperatureRange(low = current.temperature, high = current.temperature)
+        }
+    }
+
     fun getNext5DForecast(locale: Locale): List<Forecast5DUiModel> {
         val dateFormatter = DateTimeFormats.shortDate(locale)
         val dayOfWeekFormatter = DateTimeFormats.dayOfWeek(locale)
@@ -99,3 +118,5 @@ data class WeatherUiModel(
         const val MIDDAY_HOUR = 12
     }
 }
+
+data class TemperatureRange(val low: Double, val high: Double)
