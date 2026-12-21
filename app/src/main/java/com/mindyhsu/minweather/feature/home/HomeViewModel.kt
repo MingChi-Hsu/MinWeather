@@ -22,6 +22,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -39,6 +40,8 @@ import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
+
+const val MINIMUM_USER_REFRESH_MS = 500L
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
@@ -197,8 +200,10 @@ class HomeViewModel @Inject constructor(
 
         observeWeatherJob = viewModelScope.launch {
             Timber.i("[HomeViewModel] loading weather for ${request.logName}")
+            val minimumUserRefresh = if (isUserRefresh) launch { delay(MINIMUM_USER_REFRESH_MS) } else null
             when (request) {
                 WeatherRequest.CurrentLocation -> getCurrentLocationWeather().collect { result ->
+                    if (result.isFinished) minimumUserRefresh?.join()
                     when (result) {
                         CurrentLocationWeather.Loading -> showLoading(isUserRefresh)
                         is CurrentLocationWeather.Available ->
@@ -212,6 +217,7 @@ class HomeViewModel @Inject constructor(
                 }
 
                 is WeatherRequest.SelectedPlace -> getWeather(request.place.coordinates).collect { update ->
+                    if (update.isFinished) minimumUserRefresh?.join()
                     when (update) {
                         WeatherUpdate.Loading -> showLoading(isUserRefresh)
                         is WeatherUpdate.Available ->
@@ -268,6 +274,22 @@ class HomeViewModel @Inject constructor(
         loadWeather(WeatherRequest.SelectedPlace(item))
         exitSearchMode()
     }
+
+    private val CurrentLocationWeather.isFinished: Boolean
+        get() = when (this) {
+            CurrentLocationWeather.Loading -> false
+            is CurrentLocationWeather.Available -> refresh != Refresh.InProgress
+            CurrentLocationWeather.WeatherUnavailable,
+            CurrentLocationWeather.LocationOff,
+            CurrentLocationWeather.LocationUnavailable -> true
+        }
+
+    private val WeatherUpdate.isFinished: Boolean
+        get() = when (this) {
+            WeatherUpdate.Loading -> false
+            is WeatherUpdate.Available -> refresh != Refresh.InProgress
+            WeatherUpdate.Unavailable -> true
+        }
 
     private enum class UserRefresh { Idle, InProgress, Failed, AlreadyUpToDate }
 
