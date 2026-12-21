@@ -27,6 +27,7 @@ androidxTestCoreVersion = "1.6.1"
 firebaseBomVersion = "33.16.0"
 googleServicesVersion = "4.6.0"
 crashlyticsPluginVersion = "3.0.8"
+glanceVersion = "1.2.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -64,6 +65,8 @@ androidx-test-core = { group = "androidx.test", name = "core-ktx", version.ref =
 accompanist-permissions = { group = "com.google.accompanist", name = "accompanist-permissions", version.ref = "accompanistPermissionsVersion" }
 firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBomVersion" }
 firebase-crashlytics = { group = "com.google.firebase", name = "firebase-crashlytics" }
+glance-appwidget = { group = "androidx.glance", name = "glance-appwidget", version.ref = "glanceVersion" }
+glance-material3 = { group = "androidx.glance", name = "glance-material3", version.ref = "glanceVersion" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
