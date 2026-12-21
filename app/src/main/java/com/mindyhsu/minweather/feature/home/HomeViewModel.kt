@@ -11,6 +11,7 @@ import com.mindyhsu.minweather.domain.usecase.Refresh
 import com.mindyhsu.minweather.domain.usecase.SearchPlacesUseCase
 import com.mindyhsu.minweather.domain.usecase.WeatherUpdate
 import com.mindyhsu.minweather.domain.repository.RecentPlaceRepository
+import com.mindyhsu.minweather.domain.repository.WidgetPlaceRepository
 import com.mindyhsu.minweather.feature.search.PlaceSearch
 import com.mindyhsu.minweather.feature.search.SearchUiState
 import com.mindyhsu.minweather.feature.weather.LocationStatus
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -37,7 +39,8 @@ class HomeViewModel @Inject constructor(
     private val getCurrentLocationWeather: GetCurrentLocationWeatherUseCase,
     private val getWeather: GetWeatherUseCase,
     private val searchPlaces: SearchPlacesUseCase,
-    private val recentPlaceRepository: RecentPlaceRepository
+    private val recentPlaceRepository: RecentPlaceRepository,
+    private val widgetPlaceRepository: WidgetPlaceRepository
 ) : ViewModel() {
 
     private val _isSearchMode = MutableStateFlow(false)
@@ -209,6 +212,15 @@ class HomeViewModel @Inject constructor(
             _isWeatherUnavailable.value = false
             _userRefresh.value = UserRefresh.Idle
             _locationStatus.value = LocationStatus.PermissionDenied
+        }
+    }
+
+    fun showWidgetPlace() {
+        exitSearchMode()
+        _isLoading.value = true
+        viewModelScope.launch {
+            val place = widgetPlaceRepository.observeWidgetPlace().first()
+            loadWeather(if (place != null) WeatherRequest.SelectedPlace(place) else WeatherRequest.CurrentLocation)
         }
     }
 

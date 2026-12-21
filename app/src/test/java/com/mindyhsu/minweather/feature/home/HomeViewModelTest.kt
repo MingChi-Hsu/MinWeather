@@ -10,6 +10,7 @@ import com.mindyhsu.minweather.domain.usecase.SearchPlacesUseCase
 import com.mindyhsu.minweather.fake.FakeLocationRepository
 import com.mindyhsu.minweather.fake.FakeRecentPlaceRepository
 import com.mindyhsu.minweather.fake.FakeWeatherRepository
+import com.mindyhsu.minweather.fake.FakeWidgetPlaceRepository
 import com.mindyhsu.minweather.feature.weather.LocationStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -39,6 +40,7 @@ class HomeViewModelTest {
     private val testDispatcher = UnconfinedTestDispatcher()
     private lateinit var weatherRepository: FakeWeatherRepository
     private lateinit var locationRepository: FakeLocationRepository
+    private val widgetPlaceRepository = FakeWidgetPlaceRepository()
     private lateinit var viewModel: HomeViewModel
 
     @Before
@@ -53,7 +55,8 @@ class HomeViewModelTest {
             getCurrentLocationWeather = GetCurrentLocationWeatherUseCase(locationRepository, getWeather),
             getWeather = getWeather,
             searchPlaces = SearchPlacesUseCase(locationRepository),
-            recentPlaceRepository = FakeRecentPlaceRepository()
+            recentPlaceRepository = FakeRecentPlaceRepository(),
+            widgetPlaceRepository = widgetPlaceRepository
         )
     }
 
@@ -500,6 +503,48 @@ class HomeViewModelTest {
         val state = viewModel.weatherUiState.value
         assertNull(state.data)
         assertEquals(LocationStatus.LocationOff, state.locationStatus)
+    }
+
+    // --- Opening the widget's place ---
+
+    @Test
+    fun `tapping the widget shows the widget's place`() = runTest(testDispatcher) {
+        widgetPlaceRepository.setWidgetPlace(place("Reading", "GB", Coordinates(latitude = 51.45, longitude = -0.97)))
+        collectUiStates()
+        viewModel.enterSearchMode()
+
+        viewModel.showWidgetPlace()
+        advanceUntilIdle()
+
+        assertEquals("Reading, GB", viewModel.weatherUiState.value.data?.getLocationName(Locale.UK))
+        assertFalse(viewModel.isSearchMode.value)
+    }
+
+    @Test
+    fun `opening the app from the widget never loads the current location`() = runTest(testDispatcher) {
+        widgetPlaceRepository.setWidgetPlace(place("Reading", "GB", Coordinates(latitude = 51.45, longitude = -0.97)))
+        widgetPlaceRepository.readDelayMs = 20
+        collectUiStates()
+
+        viewModel.showWidgetPlace()
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+
+        assertEquals("Reading, GB", viewModel.weatherUiState.value.data?.getLocationName(Locale.UK))
+        assertEquals(0, locationRepository.currentLocationRequests)
+    }
+
+    @Test
+    fun `opening the app from the widget with no chosen place loads the current location`() = runTest(testDispatcher) {
+        widgetPlaceRepository.readDelayMs = 20
+        collectUiStates()
+
+        viewModel.showWidgetPlace()
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+
+        assertEquals(1, locationRepository.currentLocationRequests)
+        assertFalse(viewModel.weatherUiState.value.isLoading)
     }
 
     // --- Search typing ---

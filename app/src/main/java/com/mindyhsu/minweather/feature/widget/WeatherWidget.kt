@@ -92,7 +92,7 @@ class WeatherWidget : GlanceAppWidget() {
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
         )
 
-    private fun openApp(context: Context): Action = actionStartActivity(Intent(context, MainActivity::class.java))
+    private fun openApp(context: Context): Action = actionStartActivity(MainActivity.showWidgetPlaceIntent(context))
 
     private companion object {
         val AppColors = ColorProviders(light = LightColorScheme, dark = DarkColorScheme)
