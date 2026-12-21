@@ -3,6 +3,7 @@ package com.mindyhsu.minweather.data.mapper
 import com.mindyhsu.minweather.data.local.entity.CurrentConditionsEntity
 import com.mindyhsu.minweather.data.local.entity.ForecastSlotEntity
 import com.mindyhsu.minweather.data.local.entity.RecentPlaceEntity
+import com.mindyhsu.minweather.data.local.entity.WidgetPlaceEntity
 import com.mindyhsu.minweather.domain.model.Coordinates
 import com.mindyhsu.minweather.domain.model.CurrentConditions
 import com.mindyhsu.minweather.domain.model.Place
@@ -26,8 +27,8 @@ fun CurrentConditions.toEntity(placeKey: String, fetchedAt: Instant, language: S
         icon = icon,
         temperature = temperature,
         feelsLike = feelsLike,
-        minTemperature = minTemperatureAcrossCity,
-        maxTemperature = maxTemperatureAcrossCity,
+        minTemperatureAcrossCity = minTemperatureAcrossCity,
+        maxTemperatureAcrossCity = maxTemperatureAcrossCity,
         humidityPercent = humidityPercent,
         windSpeedMetresPerSecond = windSpeedMetresPerSecond,
         visibilityMetres = visibilityMetres,
@@ -44,8 +45,8 @@ fun CurrentConditionsEntity.toDomain() = CurrentConditions(
     icon = icon,
     temperature = temperature,
     feelsLike = feelsLike,
-    minTemperatureAcrossCity = minTemperature,
-    maxTemperatureAcrossCity = maxTemperature,
+    minTemperatureAcrossCity = minTemperatureAcrossCity,
+    maxTemperatureAcrossCity = maxTemperatureAcrossCity,
     humidityPercent = humidityPercent,
     windSpeedMetresPerSecond = windSpeedMetresPerSecond,
     visibilityMetres = visibilityMetres,
@@ -84,6 +85,23 @@ fun Place.toEntity(usedAt: Instant) = RecentPlaceEntity(
 )
 
 fun RecentPlaceEntity.toDomain() = Place(
+    name = name,
+    localNames = Json.decodeFromString<Map<String, String>>(localNamesJson),
+    state = state,
+    country = country,
+    coordinates = Coordinates(latitude = latitude, longitude = longitude)
+)
+
+fun Place.toWidgetPlaceEntity() = WidgetPlaceEntity(
+    name = name,
+    localNamesJson = Json.encodeToString(localNames),
+    state = state,
+    country = country,
+    latitude = coordinates.latitude,
+    longitude = coordinates.longitude
+)
+
+fun WidgetPlaceEntity.toDomain() = Place(
     name = name,
     localNames = Json.decodeFromString<Map<String, String>>(localNamesJson),
     state = state,

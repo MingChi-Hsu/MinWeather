@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import com.mindyhsu.minweather.data.local.MinWeatherDatabase
 import com.mindyhsu.minweather.data.local.dao.RecentPlaceDao
+import com.mindyhsu.minweather.data.local.dao.WidgetPlaceDao
 import com.mindyhsu.minweather.data.local.dao.WeatherCacheDao
 import dagger.Module
 import dagger.Provides
@@ -27,6 +28,9 @@ object DatabaseModule {
 
     @Provides
     fun provideRecentPlaceDao(database: MinWeatherDatabase): RecentPlaceDao = database.recentPlaceDao()
+
+    @Provides
+    fun provideWidgetPlaceDao(database: MinWeatherDatabase): WidgetPlaceDao = database.widgetPlaceDao()
 
     @Provides
     fun provideClock(): Clock = Clock.systemUTC()
