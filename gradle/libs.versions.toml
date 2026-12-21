@@ -67,6 +67,8 @@ accompanist-permissions = { group = "com.google.accompanist", name = "accompanis
 firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBomVersion" }
 firebase-crashlytics = { group = "com.google.firebase", name = "firebase-crashlytics" }
 glance-appwidget = { group = "androidx.glance", name = "glance-appwidget", version.ref = "glanceVersion" }
+glance-preview = { group = "androidx.glance", name = "glance-preview", version.ref = "glanceVersion" }
+glance-appwidget-preview = { group = "androidx.glance", name = "glance-appwidget-preview", version.ref = "glanceVersion" }
 glance-material3 = { group = "androidx.glance", name = "glance-material3", version.ref = "glanceVersion" }
 
 [plugins]

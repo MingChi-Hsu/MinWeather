@@ -23,4 +23,8 @@
     <string name="cd_search">搜尋</string>
     <string name="cd_back">返回</string>
     <string name="cd_clear">清除</string>
+    <string name="widget_description">你選的城市的天氣</string>
+    <string name="widget_choose_place">點一下選擇城市</string>
+    <string name="widget_loading">載入中…</string>
+    <string name="widget_needs_update">點一下更新</string>
 </resources>

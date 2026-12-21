@@ -36,4 +36,8 @@
     <string name="cd_search">Search</string>
     <string name="cd_back">Back</string>
     <string name="cd_clear">Clear</string>
+    <string name="widget_description">Weather for the place you choose</string>
+    <string name="widget_choose_place">Tap to choose a place</string>
+    <string name="widget_loading">Loading…</string>
+    <string name="widget_needs_update">Tap to update</string>
 </resources>

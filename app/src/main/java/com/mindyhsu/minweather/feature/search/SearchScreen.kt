@@ -51,7 +51,7 @@ fun SearchScreen(
     onSearchTextChange: (String) -> Unit,
     onExitSearchMode: () -> Unit,
     onSearchResultClick: (Place) -> Unit,
-    onCurrentLocationClick: () -> Unit
+    onCurrentLocationClick: (() -> Unit)? = null
 ) {
     var isExpanded by remember { mutableStateOf(true) }
     val focusRequester = remember { FocusRequester() }
@@ -134,7 +134,7 @@ fun SearchScreen(
                             modifier = itemModifier,
                             items = recentLocations,
                             onItemClick = callback,
-                            leadingItem = { CurrentLocationItem(onClick = onCurrentLocationClick) }
+                            leadingItem = onCurrentLocationClick?.let { onClick -> { CurrentLocationItem(onClick = onClick) } }
                         )
                     } else if (searchResults.isNotEmpty()) {
                         SearchItems(

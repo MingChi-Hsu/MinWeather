@@ -145,6 +145,7 @@ dependencies {
     implementation(libs.firebase.crashlytics)
     implementation(libs.glance.appwidget)
     implementation(libs.glance.material3)
+    implementation(libs.glance.preview)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.room.testing)
@@ -156,5 +157,6 @@ dependencies {
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.ui.test.junit4)
     debugImplementation(libs.androidx.ui.tooling)
+    debugImplementation(libs.glance.appwidget.preview)
     debugImplementation(libs.androidx.ui.test.manifest)
 }
