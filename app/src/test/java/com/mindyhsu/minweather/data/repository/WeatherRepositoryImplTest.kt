@@ -157,6 +157,15 @@ class WeatherRepositoryImplTest {
     }
 
     @Test
+    fun `a saved forecast whose slots are all over counts as having no forecast`() = runTest {
+        repository.refreshIfStale(TAIPEI_101)
+        clock.advanceBy(Duration.ofDays(1))
+
+        assertNull(repository.observeSavedForecast(TAIPEI_101).first())
+        assertNotNull(repository.observeSavedCurrentConditions(TAIPEI_101).first())
+    }
+
+    @Test
     fun `weather not updated for more than 7 days is deleted`() = runTest {
         repository.refreshIfStale(TAIPEI_101)
         clock.advanceBy(Duration.ofDays(7).plusMillis(1))
