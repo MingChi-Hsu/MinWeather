@@ -309,6 +309,22 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `a pull to refresh that ends right away still shows refreshing for a moment`() = runTest(testDispatcher) {
+        locationRepository.locationEnabled = false
+        collectUiStates()
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+
+        viewModel.refresh()
+        runCurrent()
+        assertTrue(viewModel.weatherUiState.value.isRefreshing)
+
+        advanceTimeBy(MINIMUM_USER_REFRESH_MS.milliseconds)
+        runCurrent()
+        assertFalse(viewModel.weatherUiState.value.isRefreshing)
+    }
+
+    @Test
     fun `turning location off before a pull to refresh keeps the weather and says it could not update`() = runTest(testDispatcher) {
         collectUiStates()
         viewModel.handlePermissionResult(isGranted = true)
