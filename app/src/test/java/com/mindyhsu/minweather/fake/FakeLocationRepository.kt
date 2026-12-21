@@ -9,10 +9,17 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class FakeLocationRepository : LocationRepository {
 
+    var locationEnabled = true
+    var currentLocationRequests = 0
     var currentLocationResult: Result<Coordinates> = Result.Success(Coordinates(latitude = 0.0, longitude = 0.0))
     var searchResult: Result<List<Place>> = Result.Success(emptyList())
 
-    override suspend fun getCurrentLocation(): Result<Coordinates> = currentLocationResult
+    override fun isLocationEnabled(): Boolean = locationEnabled
+
+    override suspend fun getCurrentLocation(): Result<Coordinates> {
+        currentLocationRequests++
+        return currentLocationResult
+    }
 
     // Every query sent to searchPlace, in order, so tests can check when and what was searched
     val searchedQueries = mutableListOf<String>()

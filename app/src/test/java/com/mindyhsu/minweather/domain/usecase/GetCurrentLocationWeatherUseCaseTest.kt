@@ -41,6 +41,18 @@ class GetCurrentLocationWeatherUseCaseTest {
     }
 
     @Test
+    fun `reports the location as off without asking for the location or weather`() = runTest {
+        locationRepository.locationEnabled = false
+
+        val results = collectResults()
+        advanceUntilIdle()
+
+        assertEquals(listOf(CurrentLocationWeather.Loading, CurrentLocationWeather.LocationOff), results)
+        assertEquals(0, locationRepository.currentLocationRequests)
+        assertEquals(0, weatherRepository.refreshCalls)
+    }
+
+    @Test
     fun `reports the weather as unavailable when it cannot be loaded`() = runTest {
         weatherRepository.currentConditionsFetchFails = true
 

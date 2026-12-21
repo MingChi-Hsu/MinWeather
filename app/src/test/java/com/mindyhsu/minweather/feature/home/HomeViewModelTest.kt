@@ -10,6 +10,7 @@ import com.mindyhsu.minweather.domain.usecase.SearchPlacesUseCase
 import com.mindyhsu.minweather.fake.FakeLocationRepository
 import com.mindyhsu.minweather.fake.FakeRecentPlaceRepository
 import com.mindyhsu.minweather.fake.FakeWeatherRepository
+import com.mindyhsu.minweather.feature.weather.LocationStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -73,7 +74,7 @@ class HomeViewModelTest {
         val state = viewModel.weatherUiState.value
         assertNotNull(state.data)
         assertFalse(state.isLoading)
-        assertNull(state.locationDesRes)
+        assertNull(state.locationStatus)
     }
 
     @Test
@@ -90,16 +91,59 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `denying location permission shows the unable to access location message`() = runTest(testDispatcher) {
+    fun `denying location permission with no weather shown asks for the permission and cannot be pulled to refresh`() = runTest(testDispatcher) {
         collectUiStates()
 
         viewModel.handlePermissionResult(isGranted = false)
 
-        assertEquals(R.string.location_status_unable, viewModel.weatherUiState.value.locationDesRes)
+        val state = viewModel.weatherUiState.value
+        assertEquals(LocationStatus.PermissionDenied, state.locationStatus)
+        assertFalse(state.canRefresh)
     }
 
     @Test
-    fun `failing to get the location shows the unable to access location message`() = runTest(testDispatcher) {
+    fun `granting permission after denying it loads weather and can be pulled to refresh`() = runTest(testDispatcher) {
+        collectUiStates()
+        viewModel.handlePermissionResult(isGranted = false)
+
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+
+        val state = viewModel.weatherUiState.value
+        assertNotNull(state.data)
+        assertNull(state.locationStatus)
+        assertTrue(state.canRefresh)
+    }
+
+    @Test
+    fun `a picked place can be pulled to refresh even without location permission`() = runTest(testDispatcher) {
+        collectUiStates()
+        viewModel.handlePermissionResult(isGranted = false)
+
+        viewModel.onResultClick(place("Zhongli District", "TW"))
+        advanceUntilIdle()
+
+        val state = viewModel.weatherUiState.value
+        assertNotNull(state.data)
+        assertTrue(state.canRefresh)
+    }
+
+    @Test
+    fun `location turned off asks to turn it on`() = runTest(testDispatcher) {
+        locationRepository.locationEnabled = false
+        collectUiStates()
+
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+
+        val state = viewModel.weatherUiState.value
+        assertEquals(LocationStatus.LocationOff, state.locationStatus)
+        assertFalse(state.isLoading)
+        assertTrue(state.canRefresh)
+    }
+
+    @Test
+    fun `failing to get the location offers a retry`() = runTest(testDispatcher) {
         locationRepository.currentLocationResult = Result.Fail("Location is null")
         collectUiStates()
 
@@ -107,8 +151,24 @@ class HomeViewModelTest {
         advanceUntilIdle()
 
         val state = viewModel.weatherUiState.value
-        assertEquals(R.string.location_status_unable, state.locationDesRes)
+        assertEquals(LocationStatus.Unavailable, state.locationStatus)
         assertFalse(state.isLoading)
+        assertTrue(state.canRefresh)
+    }
+
+    @Test
+    fun `pulling to refresh while location is off stops refreshing`() = runTest(testDispatcher) {
+        locationRepository.locationEnabled = false
+        collectUiStates()
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        val state = viewModel.weatherUiState.value
+        assertEquals(LocationStatus.LocationOff, state.locationStatus)
+        assertFalse(state.isRefreshing)
     }
 
     @Test
@@ -249,6 +309,22 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `turning location off before a pull to refresh keeps the weather and says it could not update`() = runTest(testDispatcher) {
+        collectUiStates()
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+
+        locationRepository.locationEnabled = false
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        val state = viewModel.weatherUiState.value
+        assertNotNull(state.data)
+        assertFalse(state.isRefreshing)
+        assertEquals(R.string.refresh_failed, state.refreshMessageRes)
+    }
+
+    @Test
     fun `pulling to refresh retries getting the location after it failed`() = runTest(testDispatcher) {
         locationRepository.currentLocationResult = Result.Fail("Location is null")
         collectUiStates()
@@ -261,7 +337,7 @@ class HomeViewModelTest {
 
         val state = viewModel.weatherUiState.value
         assertNotNull(state.data)
-        assertNull(state.locationDesRes)
+        assertNull(state.locationStatus)
     }
 
     @Test

@@ -15,6 +15,7 @@ import com.mindyhsu.minweather.domain.repository.RecentPlaceRepository
 import com.mindyhsu.minweather.feature.search.SEARCH_DEBOUNCE_MS
 import com.mindyhsu.minweather.feature.search.SearchUiState
 import com.mindyhsu.minweather.utils.emptyString
+import com.mindyhsu.minweather.feature.weather.LocationStatus
 import com.mindyhsu.minweather.feature.weather.WeatherUiModel
 import com.mindyhsu.minweather.feature.weather.WeatherUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -52,7 +53,7 @@ class HomeViewModel @Inject constructor(
 
     // --- Weather ---
     private val _weatherUiModel = MutableStateFlow<WeatherUiModel?>(null)
-    private val _locationDesRes = MutableStateFlow<Int?>(null)
+    private val _locationStatus = MutableStateFlow<LocationStatus?>(null)
     private val _isLoading = MutableStateFlow(false)
     private val _isWeatherUnavailable = MutableStateFlow(false)
     private val _userRefresh = MutableStateFlow(UserRefresh.Idle)
@@ -63,14 +64,15 @@ class HomeViewModel @Inject constructor(
     val weatherUiState: StateFlow<WeatherUiState> =
         combine(
             _weatherUiModel,
-            _locationDesRes,
+            _locationStatus,
             _isLoading,
             _isWeatherUnavailable,
             _userRefresh
-        ) { data, desRes, isLoading, isWeatherUnavailable, userRefresh ->
+        ) { data, locationStatus, isLoading, isWeatherUnavailable, userRefresh ->
             WeatherUiState(
                 data = data,
-                locationDesRes = desRes,
+                locationStatus = locationStatus,
+                canRefresh = !(data == null && locationStatus == LocationStatus.PermissionDenied),
                 isLoading = isLoading,
                 isWeatherUnavailable = isWeatherUnavailable,
                 isRefreshing = userRefresh == UserRefresh.InProgress,
@@ -165,10 +167,10 @@ class HomeViewModel @Inject constructor(
             if (_weatherUiModel.value != null || _isLoading.value || _isWeatherUnavailable.value ||
                 _userRefresh.value == UserRefresh.InProgress
             ) return
-            _locationDesRes.value = null
+            _locationStatus.value = null
             loadWeather(WeatherRequest.CurrentLocation)
         } else {
-            _locationDesRes.value = R.string.location_status_unable
+            _locationStatus.value = LocationStatus.PermissionDenied
         }
     }
 
@@ -202,7 +204,10 @@ class HomeViewModel @Inject constructor(
                         is CurrentLocationWeather.Available ->
                             showWeather(WeatherUiModel(result.report), result.refresh, isUserRefresh)
                         CurrentLocationWeather.WeatherUnavailable -> showWeatherUnavailable()
-                        CurrentLocationWeather.LocationUnavailable -> showLocationUnavailable(isUserRefresh)
+                        CurrentLocationWeather.LocationOff ->
+                            showLocationUnavailable(LocationStatus.LocationOff, isUserRefresh)
+                        CurrentLocationWeather.LocationUnavailable ->
+                            showLocationUnavailable(LocationStatus.Unavailable, isUserRefresh)
                     }
                 }
 
@@ -224,7 +229,7 @@ class HomeViewModel @Inject constructor(
 
     private fun showWeather(uiModel: WeatherUiModel, refresh: Refresh, isUserRefresh: Boolean) {
         _weatherUiModel.value = uiModel
-        _locationDesRes.value = null
+        _locationStatus.value = null
         _isWeatherUnavailable.value = false
         _isLoading.value = false
         if (refresh != Refresh.InProgress) {
@@ -244,9 +249,9 @@ class HomeViewModel @Inject constructor(
         _userRefresh.value = UserRefresh.Idle
     }
 
-    private fun showLocationUnavailable(isUserRefresh: Boolean) {
+    private fun showLocationUnavailable(status: LocationStatus, isUserRefresh: Boolean) {
         _isLoading.value = false
-        _locationDesRes.value = R.string.location_status_unable
+        _locationStatus.value = status
         _userRefresh.value =
             if (isUserRefresh && _weatherUiModel.value != null) UserRefresh.Failed else UserRefresh.Idle
     }

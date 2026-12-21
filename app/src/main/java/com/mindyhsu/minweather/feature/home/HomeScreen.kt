@@ -17,15 +17,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.pullToRefresh
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.mindyhsu.minweather.R
 import com.mindyhsu.minweather.domain.model.Place
 import com.mindyhsu.minweather.feature.search.SearchScreen
+import com.mindyhsu.minweather.feature.weather.LocationStatus
 import com.mindyhsu.minweather.feature.search.SearchUiState
 import com.mindyhsu.minweather.feature.weather.WeatherScreen
 import com.mindyhsu.minweather.feature.weather.WeatherUiState
@@ -44,6 +48,8 @@ fun HomeScreen(
     onExitSearchMode: () -> Unit,
     onSearchResultClick: (Place) -> Unit,
     onRetry: () -> Unit,
+    onAllowLocationPermission: () -> Unit,
+    onTurnOnLocation: () -> Unit,
     onRefresh: () -> Unit,
     onRefreshMessageShown: () -> Unit
 ) {
@@ -93,10 +99,16 @@ fun HomeScreen(
                             )
                         }
                     } else {
-                        PullToRefreshBox(
-                            modifier = Modifier.fillMaxSize(),
-                            isRefreshing = weatherUiState.isRefreshing,
-                            onRefresh = onRefresh
+                        val pullToRefreshState = rememberPullToRefreshState()
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .pullToRefresh(
+                                    isRefreshing = weatherUiState.isRefreshing,
+                                    state = pullToRefreshState,
+                                    enabled = weatherUiState.canRefresh,
+                                    onRefresh = onRefresh
+                                )
                         ) {
                             when {
                                 weatherUiState.data != null -> {
@@ -114,14 +126,37 @@ fun HomeScreen(
                                     )
                                 }
 
-                                else -> {
+                                weatherUiState.locationStatus == LocationStatus.PermissionDenied -> {
                                     PullableEmptyState(
-                                        message = weatherUiState.locationDesRes?.let {
-                                            stringResource(id = it)
-                                        }.orEmpty()
+                                        message = stringResource(id = R.string.location_permission_needed),
+                                        actionLabel = stringResource(id = R.string.allow_location_permission),
+                                        onAction = onAllowLocationPermission
                                     )
                                 }
+
+                                weatherUiState.locationStatus == LocationStatus.LocationOff -> {
+                                    PullableEmptyState(
+                                        message = stringResource(id = R.string.location_off),
+                                        actionLabel = stringResource(id = R.string.turn_on_location),
+                                        onAction = onTurnOnLocation
+                                    )
+                                }
+
+                                weatherUiState.locationStatus == LocationStatus.Unavailable -> {
+                                    PullableEmptyState(
+                                        message = stringResource(id = R.string.location_unavailable),
+                                        actionLabel = stringResource(id = R.string.retry),
+                                        onAction = onRetry
+                                    )
+                                }
+
+                                else -> PullableEmptyState(message = "")
                             }
+                            PullToRefreshDefaults.Indicator(
+                                modifier = Modifier.align(Alignment.TopCenter),
+                                isRefreshing = weatherUiState.isRefreshing,
+                                state = pullToRefreshState
+                            )
                         }
                     }
                 }

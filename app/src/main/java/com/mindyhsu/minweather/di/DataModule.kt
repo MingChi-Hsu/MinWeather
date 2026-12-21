@@ -1,6 +1,7 @@
 package com.mindyhsu.minweather.di
 
 import android.content.Context
+import android.location.LocationManager
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
@@ -34,6 +35,11 @@ object DataModule {
     ): FusedLocationProviderClient =
         LocationServices.getFusedLocationProviderClient(context)
 
+    @Singleton
+    @Provides
+    fun provideLocationManager(@ApplicationContext context: Context): LocationManager =
+        context.getSystemService(LocationManager::class.java)
+
     @OptIn(ExperimentalSerializationApi::class)
     @Singleton
     @Provides
@@ -62,8 +68,9 @@ object DataModule {
     @Provides
     fun provideLocationDataSource(
         locationClient: FusedLocationProviderClient,
+        locationManager: LocationManager,
         apiService: WeatherApiService
     ): LocationDataSource {
-        return LocationDataSourceImpl(locationClient, apiService)
+        return LocationDataSourceImpl(locationClient, locationManager, apiService)
     }
 }

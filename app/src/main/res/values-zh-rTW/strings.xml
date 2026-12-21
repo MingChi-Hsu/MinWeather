@@ -1,5 +1,9 @@
 <resources>
-    <string name="location_status_unable">無法取得位置資訊，請到設定中開啟位置權限，以取得你所在地的天氣資訊。</string>
+    <string name="location_permission_needed">需要位置權限才能顯示你所在地的天氣</string>
+    <string name="allow_location_permission">允許位置權限</string>
+    <string name="location_off">手機的定位已關閉，開啟後才能取得你所在地的天氣</string>
+    <string name="turn_on_location">開啟定位</string>
+    <string name="location_unavailable">目前無法取得你的位置，請稍後再試</string>
     <string name="temp_with_feels_like">%1$s°C / 體感 %2$s°C</string>
     <string name="humidity">濕度</string>
     <string name="pop">降雨機率</string>
@@ -7,8 +11,8 @@
     <string name="visibility">能見度</string>
     <string name="sunrise_and_sunset">日出 / 日落</string>
     <string name="search_placeholder">搜尋地點</string>
-    <string name="search_result_empty">找不到這個地點，請試試其他關鍵字。</string>
-    <string name="weather_unavailable">無法載入天氣，請確認網路連線後再試一次。</string>
+    <string name="search_result_empty">找不到這個地點，請試試其他關鍵字</string>
+    <string name="weather_unavailable">無法載入天氣，請確認網路連線後再試一次</string>
     <string name="retry">重試</string>
     <string name="updated_at">更新於 %1$s</string>
     <string name="refresh_failed">無法更新天氣</string>
