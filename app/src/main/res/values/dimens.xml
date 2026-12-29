@@ -9,4 +9,8 @@
     <dimen name="card_corner">8dp</dimen>
     <dimen name="divider_thickness">1dp</dimen>
     <dimen name="attribution_logo_height">24dp</dimen>
+    <dimen name="widget_corner">16dp</dimen>
+    <dimen name="widget_padding">12dp</dimen>
+    <dimen name="widget_icon_size">56dp</dimen>
+    <dimen name="widget_icon_size_small">36dp</dimen>
 </resources>

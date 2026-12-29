@@ -5,12 +5,12 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Build
+import androidx.annotation.DimenRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -116,8 +116,8 @@ private fun WeatherWidgetContent(weather: WidgetWeather?, icon: Bitmap?, onClick
             .fillMaxSize()
             .appWidgetBackground()
             .background(GlanceTheme.colors.widgetBackground)
-            .cornerRadius(16.dp)
-            .padding(12.dp)
+            .cornerRadius(R.dimen.widget_corner)
+            .padding(R.dimen.widget_padding)
             .clickable(onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalAlignment = Alignment.CenterHorizontally
@@ -136,11 +136,11 @@ private fun WeatherWidgetContent(weather: WidgetWeather?, icon: Bitmap?, onClick
             is WidgetWeather.Available -> {
                 PlaceName(weather.place)
                 if (LocalSize.current.height >= TallSize.height) {
-                    WeatherIcon(icon, size = 56.dp)
+                    WeatherIcon(icon, sizeRes = R.dimen.widget_icon_size)
                     Temperature(weather.temperature, fontSize = 32.sp)
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        WeatherIcon(icon, size = 36.dp)
+                        WeatherIcon(icon, sizeRes = R.dimen.widget_icon_size_small)
                         Temperature(weather.temperature, fontSize = 24.sp)
                     }
                 }
@@ -160,9 +160,9 @@ private fun PlaceName(place: Place) {
 }
 
 @Composable
-private fun WeatherIcon(icon: Bitmap?, size: Dp) {
+private fun WeatherIcon(icon: Bitmap?, @DimenRes sizeRes: Int) {
     icon?.let {
-        Image(provider = ImageProvider(it), contentDescription = null, modifier = GlanceModifier.size(size))
+        Image(provider = ImageProvider(it), contentDescription = null, modifier = GlanceModifier.size(sizeRes))
     }
 }
 
