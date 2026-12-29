@@ -18,4 +18,8 @@ class WidgetPlaceRepositoryImpl @Inject constructor(
     override suspend fun setWidgetPlace(place: Place) {
         widgetPlaceDao.upsert(place.toWidgetPlaceEntity())
     }
+
+    override suspend fun clearWidgetPlace() {
+        widgetPlaceDao.deleteAll()
+    }
 }

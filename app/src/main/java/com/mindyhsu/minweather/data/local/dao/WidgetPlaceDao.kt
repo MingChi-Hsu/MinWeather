@@ -14,4 +14,7 @@ interface WidgetPlaceDao {
 
     @Upsert
     suspend fun upsert(place: WidgetPlaceEntity)
+
+    @Query("DELETE FROM widget_place")
+    suspend fun deleteAll()
 }

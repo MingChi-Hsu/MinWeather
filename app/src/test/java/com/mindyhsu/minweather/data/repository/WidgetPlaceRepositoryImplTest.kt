@@ -42,17 +42,29 @@ class WidgetPlaceRepositoryImplTest {
 
     @Test
     fun `choosing another widget place replaces the one before`() = runTest {
-        val taipei = Place(
+        val reading = Place(name = "Reading", country = "GB", coordinates = Coordinates(51.45, -0.97))
+
+        repository.setWidgetPlace(TAIPEI)
+        repository.setWidgetPlace(reading)
+
+        assertEquals(reading, repository.observeWidgetPlace().first())
+    }
+
+    @Test
+    fun `clearing the widget place leaves no widget place`() = runTest {
+        repository.setWidgetPlace(TAIPEI)
+
+        repository.clearWidgetPlace()
+
+        assertNull(repository.observeWidgetPlace().first())
+    }
+
+    private companion object {
+        val TAIPEI = Place(
             name = "Taipei",
             localNames = mapOf("zh" to "臺北市"),
             country = "TW",
             coordinates = Coordinates(25.04, 121.56)
         )
-        val reading = Place(name = "Reading", country = "GB", coordinates = Coordinates(51.45, -0.97))
-
-        repository.setWidgetPlace(taipei)
-        repository.setWidgetPlace(reading)
-
-        assertEquals(reading, repository.observeWidgetPlace().first())
     }
 }

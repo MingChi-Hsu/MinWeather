@@ -19,4 +19,8 @@ class FakeWidgetPlaceRepository(place: Place? = null) : WidgetPlaceRepository {
     override suspend fun setWidgetPlace(place: Place) {
         this.place.value = place
     }
+
+    override suspend fun clearWidgetPlace() {
+        place.value = null
+    }
 }
