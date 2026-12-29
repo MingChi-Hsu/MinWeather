@@ -10,6 +10,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -20,10 +23,12 @@ import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
+import androidx.glance.LocalSize
 import androidx.glance.action.Action
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.cornerRadius
@@ -56,7 +61,12 @@ import com.mindyhsu.minweather.utils.toTemperatureString
 import com.mindyhsu.minweather.utils.toUrl
 import dagger.hilt.android.EntryPointAccessors
 
+private val ShortSize = DpSize(110.dp, 110.dp)
+private val TallSize = DpSize(110.dp, 170.dp)
+
 class WeatherWidget : GlanceAppWidget() {
+
+    override val sizeMode: SizeMode = SizeMode.Responsive(setOf(ShortSize, TallSize))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val getWidgetWeather = EntryPointAccessors
@@ -125,14 +135,14 @@ private fun WeatherWidgetContent(weather: WidgetWeather?, icon: Bitmap?, onClick
             }
             is WidgetWeather.Available -> {
                 PlaceName(weather.place)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    icon?.let {
-                        Image(provider = ImageProvider(it), contentDescription = null, modifier = GlanceModifier.size(56.dp))
+                if (LocalSize.current.height >= TallSize.height) {
+                    WeatherIcon(icon, size = 56.dp)
+                    Temperature(weather.temperature, fontSize = 32.sp)
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        WeatherIcon(icon, size = 36.dp)
+                        Temperature(weather.temperature, fontSize = 24.sp)
                     }
-                    Text(
-                        text = LocalContext.current.getString(R.string.temp_degree, weather.temperature.toTemperatureString()),
-                        style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 32.sp, fontWeight = FontWeight.Bold)
-                    )
                 }
             }
         }
@@ -145,6 +155,22 @@ private fun PlaceName(place: Place) {
     Text(
         text = place.localizedName(locale),
         style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 16.sp, textAlign = TextAlign.Center),
+        maxLines = 1
+    )
+}
+
+@Composable
+private fun WeatherIcon(icon: Bitmap?, size: Dp) {
+    icon?.let {
+        Image(provider = ImageProvider(it), contentDescription = null, modifier = GlanceModifier.size(size))
+    }
+}
+
+@Composable
+private fun Temperature(temperature: Double, fontSize: TextUnit) {
+    Text(
+        text = LocalContext.current.getString(R.string.temp_degree, temperature.toTemperatureString()),
+        style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = fontSize, fontWeight = FontWeight.Bold),
         maxLines = 1
     )
 }
@@ -170,7 +196,12 @@ private fun WeatherWidgetPreview(weather: WidgetWeather) {
 @OptIn(ExperimentalGlancePreviewApi::class)
 @Preview(widthDp = 160, heightDp = 160)
 @Composable
-private fun AvailablePreview() = WeatherWidgetPreview(WidgetWeather.Available(PreviewPlace, temperature = 21.0, icon = null))
+private fun ShortAvailablePreview() = WeatherWidgetPreview(WidgetWeather.Available(PreviewPlace, temperature = 21.0, icon = null))
+
+@OptIn(ExperimentalGlancePreviewApi::class)
+@Preview(widthDp = 142, heightDp = 208)
+@Composable
+private fun TallAvailablePreview() = WeatherWidgetPreview(WidgetWeather.Available(PreviewPlace, temperature = 21.0, icon = null))
 
 @OptIn(ExperimentalGlancePreviewApi::class)
 @Preview(widthDp = 160, heightDp = 160)
