@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.mindyhsu.minweather.data.local.MinWeatherDatabase
 import com.mindyhsu.minweather.domain.model.Coordinates
 import com.mindyhsu.minweather.domain.model.RefreshOutcome
+import com.mindyhsu.minweather.domain.model.RefreshTrigger
 import com.mindyhsu.minweather.domain.model.Result
 import com.mindyhsu.minweather.fake.FakeClock
 import com.mindyhsu.minweather.data.remote.FakeWeatherRemoteDataSource
@@ -170,6 +171,18 @@ class WeatherRepositoryImplTest {
 
         assertEquals(30.0, repository.observeSavedCurrentConditions(TAIPEI_101).first()!!.conditions.temperature, 0.001)
         assertEquals(2, repository.observeSavedForecast(TAIPEI_101).first()!!.size)
+    }
+
+    @Test
+    fun `two hour old weather is refetched in the app but not in the background`() = runTest {
+        repository.refreshIfStale(TAIPEI_101)
+        clock.advanceBy(Duration.ofHours(2))
+
+        assertEquals(
+            Result.Success(RefreshOutcome.AlreadyUpToDate),
+            repository.refreshIfStale(TAIPEI_101, RefreshTrigger.Background)
+        )
+        assertEquals(Result.Success(RefreshOutcome.Fetched), repository.refreshIfStale(TAIPEI_101))
     }
 
     @Test

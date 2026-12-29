@@ -12,6 +12,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.glance.appwidget.updateAll
 import androidx.lifecycle.lifecycleScope
+import com.mindyhsu.minweather.domain.model.RefreshTrigger
 import com.mindyhsu.minweather.domain.usecase.GetWidgetWeatherUseCase
 import com.mindyhsu.minweather.domain.usecase.RefreshWidgetWeatherUseCase
 import com.mindyhsu.minweather.feature.home.HomeRoute
@@ -51,7 +52,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        lifecycleScope.launch { refreshWidgetWeather() }
+        lifecycleScope.launch { refreshWidgetWeather(RefreshTrigger.InApp) }
     }
 
     override fun onNewIntent(intent: Intent) {
