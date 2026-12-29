@@ -19,8 +19,8 @@ class WeatherMapperTest {
 
         assertEquals(10.0, conditions.temperature, DELTA)
         assertEquals(8.0, conditions.feelsLike, DELTA)
-        assertEquals(7.0, conditions.minTemperature, DELTA)
-        assertEquals(12.0, conditions.maxTemperature, DELTA)
+        assertEquals(7.0, conditions.minTemperatureAcrossCity, DELTA)
+        assertEquals(12.0, conditions.maxTemperatureAcrossCity, DELTA)
     }
 
     @Test

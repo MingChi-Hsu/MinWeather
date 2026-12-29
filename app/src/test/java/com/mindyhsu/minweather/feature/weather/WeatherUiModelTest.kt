@@ -131,6 +131,62 @@ class WeatherUiModelTest {
         assertEquals("07:42", updated)
     }
 
+    // --- getTodayHighLow() ---
+
+    @Test
+    fun `today's high and low come from today's forecast and the temperature now`() {
+        val today = now.toLocalDate()
+        val model = weatherUiModel(
+            temperature = 10.0,
+            forecastItems = listOf(
+                item(today.atTime(12, 0), temp = 12.0, min = 11.0, max = 13.0),
+                item(today.atTime(15, 0), temp = 15.0, min = 13.0, max = 16.0),
+                item(today.plusDays(1).atTime(3, 0), temp = 3.0, min = 2.0, max = 20.0)
+            )
+        )
+
+        assertEquals(TemperatureRange(low = 10.0, high = 16.0), model.getTodayHighLow())
+    }
+
+    @Test
+    fun `with no forecast left today, the high and low are the next day's`() {
+        val tomorrow = now.toLocalDate().plusDays(1)
+        val model = weatherUiModel(
+            now = now.toLocalDate().atTime(22, 30),
+            temperature = 10.0,
+            forecastItems = listOf(
+                item(tomorrow.atTime(0, 0), temp = 6.0, min = 5.0, max = 6.0),
+                item(tomorrow.atTime(12, 0), temp = 13.0, min = 12.0, max = 14.0),
+                item(tomorrow.plusDays(1).atTime(12, 0), temp = 20.0, min = 19.0, max = 21.0)
+            )
+        )
+
+        assertEquals(TemperatureRange(low = 5.0, high = 14.0), model.getTodayHighLow())
+    }
+
+    @Test
+    fun `today's high and low follow the place's date, not UTC`() {
+        val taipei = ZoneOffset.ofHours(8)
+        val model = weatherUiModel(
+            now = LocalDateTime.of(2026, 11, 13, 23, 0),
+            offset = taipei,
+            temperature = 10.0,
+            forecastItems = listOf(
+                item(LocalDateTime.of(2026, 11, 13, 23, 0), taipei, temp = 9.0, min = 8.0, max = 9.0),
+                item(LocalDateTime.of(2026, 11, 14, 2, 0), taipei, temp = 1.0, min = 0.0, max = 1.0)
+            )
+        )
+
+        assertEquals(TemperatureRange(low = 8.0, high = 10.0), model.getTodayHighLow())
+    }
+
+    @Test
+    fun `with no forecast, the high and low are the temperature now`() {
+        val model = weatherUiModel(temperature = 10.0, forecastItems = emptyList())
+
+        assertEquals(TemperatureRange(low = 10.0, high = 10.0), model.getTodayHighLow())
+    }
+
     // --- getNext5DForecast() ---
 
     @Test
@@ -193,6 +249,7 @@ class WeatherUiModelTest {
         offset: ZoneOffset = utc,
         name: String? = "London",
         country: String? = "GB",
+        temperature: Double = 10.0,
         forecastItems: List<WeatherSlot> = emptyList(),
         selectedPlace: Place? = null,
         updatedAt: Instant = now.toInstant(offset)
@@ -202,7 +259,8 @@ class WeatherUiModelTest {
                 time = now.toInstant(offset),
                 utcOffset = offset,
                 cityName = name,
-                country = country
+                country = country,
+                temperature = temperature
             ),
             forecast = forecastItems,
             updatedAt = updatedAt

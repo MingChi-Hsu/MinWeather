@@ -2,15 +2,21 @@ package com.mindyhsu.minweather.feature.search
 
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults.InputField
 import androidx.compose.material3.Text
@@ -44,7 +50,8 @@ fun SearchScreen(
     isSearching: Boolean,
     onSearchTextChange: (String) -> Unit,
     onExitSearchMode: () -> Unit,
-    onSearchResultClick: (Place) -> Unit
+    onSearchResultClick: (Place) -> Unit,
+    onCurrentLocationClick: (() -> Unit)? = null
 ) {
     var isExpanded by remember { mutableStateOf(true) }
     val focusRequester = remember { FocusRequester() }
@@ -126,7 +133,8 @@ fun SearchScreen(
                         SearchItems(
                             modifier = itemModifier,
                             items = recentLocations,
-                            onItemClick = callback
+                            onItemClick = callback,
+                            leadingItem = onCurrentLocationClick?.let { onClick -> { CurrentLocationItem(onClick = onClick) } }
                         )
                     } else if (searchResults.isNotEmpty()) {
                         SearchItems(
@@ -145,5 +153,20 @@ fun SearchScreen(
     // OnBackPressedDispatcher handles back in LIFO: the most recently registered enabled callback runs first
     BackHandler {
         onExitSearchMode()
+    }
+}
+
+@Composable
+private fun CurrentLocationItem(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = dimensionResource(R.dimen.spacing_xs)),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.spacing_s))
+    ) {
+        Icon(imageVector = Icons.Filled.LocationOn, contentDescription = null)
+        Text(text = stringResource(id = R.string.current_location), style = MaterialTheme.typography.bodyLarge)
     }
 }

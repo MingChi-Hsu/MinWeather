@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mindyhsu.minweather.R
 import com.mindyhsu.minweather.domain.model.Place
-import com.mindyhsu.minweather.domain.model.Result
 import com.mindyhsu.minweather.domain.usecase.CurrentLocationWeather
 import com.mindyhsu.minweather.domain.usecase.GetCurrentLocationWeatherUseCase
 import com.mindyhsu.minweather.domain.usecase.GetWeatherUseCase
@@ -12,15 +11,13 @@ import com.mindyhsu.minweather.domain.usecase.Refresh
 import com.mindyhsu.minweather.domain.usecase.SearchPlacesUseCase
 import com.mindyhsu.minweather.domain.usecase.WeatherUpdate
 import com.mindyhsu.minweather.domain.repository.RecentPlaceRepository
-import com.mindyhsu.minweather.feature.search.SEARCH_DEBOUNCE_MS
+import com.mindyhsu.minweather.domain.repository.WidgetPlaceRepository
+import com.mindyhsu.minweather.feature.search.PlaceSearch
 import com.mindyhsu.minweather.feature.search.SearchUiState
-import com.mindyhsu.minweather.utils.emptyString
 import com.mindyhsu.minweather.feature.weather.LocationStatus
 import com.mindyhsu.minweather.feature.weather.WeatherUiModel
 import com.mindyhsu.minweather.feature.weather.WeatherUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,18 +25,12 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
-import kotlin.time.Duration.Companion.milliseconds
 
 const val MINIMUM_USER_REFRESH_MS = 500L
 
@@ -48,7 +39,8 @@ class HomeViewModel @Inject constructor(
     private val getCurrentLocationWeather: GetCurrentLocationWeatherUseCase,
     private val getWeather: GetWeatherUseCase,
     private val searchPlaces: SearchPlacesUseCase,
-    private val recentPlaceRepository: RecentPlaceRepository
+    private val recentPlaceRepository: RecentPlaceRepository,
+    private val widgetPlaceRepository: WidgetPlaceRepository
 ) : ViewModel() {
 
     private val _isSearchMode = MutableStateFlow(false)
@@ -92,74 +84,18 @@ class HomeViewModel @Inject constructor(
         )
 
     // --- Search ---
-    private val _searchQuery = MutableStateFlow(emptyString())
-    private val _isSearching = MutableStateFlow(false)
-    private val _searchResults = MutableStateFlow<List<Place>>(emptyList())
-
-    val searchUiState: StateFlow<SearchUiState> =
-        combine(
-            _searchQuery,
-            _isSearching,
-            _searchResults,
-            recentPlaceRepository.observeRecentPlaces()
-        ) { query, searching, results, recent ->
-            SearchUiState(
-                query = query,
-                isSearching = searching,
-                results = results,
-                recent = recent
-            )
-        }.stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000), // Keep active for 5s after last subscriber
-            initialValue = SearchUiState()
-        )
-
-    init {
-        observeSearchQuery()
-    }
-
-    // Search after the user stops typing, and only for text long enough to be a place name.
-    // Leaving search mode cancels a pending search; new text cancels a search still in flight.
-    @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
-    private fun observeSearchQuery() {
-        _isSearchMode
-            .flatMapLatest { inSearch ->
-                if (!inSearch) emptyFlow()
-                else _searchQuery
-                    .debounce(SEARCH_DEBOUNCE_MS.milliseconds)
-                    .distinctUntilChanged()
-                    .mapLatest { text -> search(text) }
-            }
-            .launchIn(viewModelScope)
-    }
-
-    // Text too short to search comes back as no places, which also clears the results
-    private suspend fun search(text: String) {
-        _isSearching.value = true
-        try {
-            when (val result = searchPlaces(text)) {
-                is Result.Success -> _searchResults.value = result.data
-                is Result.Error -> Timber.d("[HomeViewModel] search result error")
-                is Result.Fail -> Timber.d("[HomeViewModel] search result fail")
-                is Result.Loading -> Timber.d("[HomeViewModel] search loading")
-            }
-        } finally {
-            _isSearching.value = false
-        }
-    }
+    private val placeSearch = PlaceSearch(searchPlaces, recentPlaceRepository, viewModelScope, _isSearchMode)
+    val searchUiState: StateFlow<SearchUiState> = placeSearch.uiState
 
     fun enterSearchMode() {
         // Clear the text first, so the search flow never starts with old text
-        _searchQuery.value = emptyString()
-        _searchResults.value = emptyList()
+        placeSearch.clear()
         _isSearchMode.value = true
     }
 
     fun exitSearchMode() {
         _isSearchMode.value = false
-        _searchQuery.value = emptyString()
-        _searchResults.value = emptyList()
+        placeSearch.clear()
     }
 
     fun handlePermissionResult(isGranted: Boolean) {
@@ -262,10 +198,29 @@ class HomeViewModel @Inject constructor(
             if (isUserRefresh && _weatherUiModel.value != null) UserRefresh.Failed else UserRefresh.Idle
     }
 
-    fun onSearchTextChange(text: String) {
-        _searchQuery.value = text
-        if (!searchPlaces.canSearch(text)) {
-            _searchResults.value = emptyList()
+    fun onSearchTextChange(text: String) = placeSearch.onQueryChange(text)
+
+    fun onCurrentLocationClick(hasLocationPermission: Boolean) {
+        exitSearchMode()
+        _weatherUiModel.value = null
+        if (hasLocationPermission) {
+            loadWeather(WeatherRequest.CurrentLocation)
+        } else {
+            observeWeatherJob?.cancel()
+            lastWeatherRequest = WeatherRequest.CurrentLocation
+            _isLoading.value = false
+            _isWeatherUnavailable.value = false
+            _userRefresh.value = UserRefresh.Idle
+            _locationStatus.value = LocationStatus.PermissionDenied
+        }
+    }
+
+    fun showWidgetPlace() {
+        exitSearchMode()
+        _isLoading.value = true
+        viewModelScope.launch {
+            val place = widgetPlaceRepository.observeWidgetPlace().first()
+            loadWeather(if (place != null) WeatherRequest.SelectedPlace(place) else WeatherRequest.CurrentLocation)
         }
     }
 

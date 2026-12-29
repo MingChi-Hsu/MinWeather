@@ -10,6 +10,7 @@
     <string name="wind_speed">風速</string>
     <string name="visibility">能見度</string>
     <string name="sunrise_and_sunset">日出 / 日落</string>
+    <string name="current_location">目前位置</string>
     <string name="search_placeholder">搜尋地點</string>
     <string name="search_result_empty">找不到這個地點，請試試其他關鍵字</string>
     <string name="weather_unavailable">無法載入天氣，請確認網路連線後再試一次</string>
@@ -22,4 +23,8 @@
     <string name="cd_search">搜尋</string>
     <string name="cd_back">返回</string>
     <string name="cd_clear">清除</string>
+    <string name="widget_description">你選的城市的天氣</string>
+    <string name="widget_choose_place">點一下選擇城市</string>
+    <string name="widget_loading">載入中…</string>
+    <string name="widget_needs_update">點一下更新</string>
 </resources>

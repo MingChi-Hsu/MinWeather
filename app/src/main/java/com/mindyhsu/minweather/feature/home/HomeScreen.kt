@@ -47,6 +47,7 @@ fun HomeScreen(
     onSearchTextChange: (String) -> Unit,
     onExitSearchMode: () -> Unit,
     onSearchResultClick: (Place) -> Unit,
+    onCurrentLocationClick: () -> Unit,
     onRetry: () -> Unit,
     onAllowLocationPermission: () -> Unit,
     onTurnOnLocation: () -> Unit,
@@ -95,7 +96,8 @@ fun HomeScreen(
                                 isSearching = isSearching,
                                 onSearchTextChange = onSearchTextChange,
                                 onExitSearchMode = onExitSearchMode,
-                                onSearchResultClick = onSearchResultClick
+                                onSearchResultClick = onSearchResultClick,
+                                onCurrentLocationClick = onCurrentLocationClick
                             )
                         }
                     } else {

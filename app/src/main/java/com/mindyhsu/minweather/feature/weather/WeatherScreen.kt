@@ -82,11 +82,13 @@ fun WeatherScreen(
                     data.current.temperature.toTemperatureString(),
                     data.current.feelsLike.toTemperatureString()
                 ),
-                highLowTemp = stringResource(
-                    id = R.string.temp_high_low,
-                    data.current.maxTemperature.toTemperatureString(),
-                    data.current.minTemperature.toTemperatureString()
-                )
+                highLowTemp = data.getTodayHighLow().let { today ->
+                    stringResource(
+                        id = R.string.temp_high_low,
+                        today.high.toTemperatureString(),
+                        today.low.toTemperatureString()
+                    )
+                }
             )
         }
 
