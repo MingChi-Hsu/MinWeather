@@ -30,6 +30,11 @@ MinWeather is a side project built with Jetpack Compose to demonstrate modern An
 - Keeps showing saved weather without a connection, with a retry button when there is nothing to show
 - Shows when the weather was last updated, and pull down to update it
 
+### Home Screen Widget
+- Shows the current weather for a place you choose
+- Picks the forecast for the time of day, so it stays useful between updates
+- Updates when you open the app, and in the background when its weather is more than 12 hours old
+
 ### Light & Dark Mode
 - Fully supports system light and dark themes
 
@@ -49,11 +54,13 @@ MinWeather is a side project built with Jetpack Compose to demonstrate modern An
 
 ### UI
 - Built the UI with **Jetpack Compose** and **Material3** for a modern, responsive experience
+- Built the home screen widget with **Glance**
 - Supported **Adaptive App Icons** and **Themed App Icons**
 
 ### Data
 - Integrated **REST APIs** with **Retrofit** and parsed JSON with **Kotlinx Serialization**
 - Cached weather and recent places with **Room** as the single source of truth, observed as **Flow**; current conditions are refreshed after 10 minutes and the forecast after an hour
+- Scheduled background updates for the widget with **WorkManager**
 - Retrieved the user's approximate location with **FusedLocationProviderClient**
 - Loaded images with **Coil**
 
@@ -66,6 +73,7 @@ MinWeather is a side project built with Jetpack Compose to demonstrate modern An
 ## Release Note
 | Version | Date       | Description |
 | ------- |------------| ----------- |
+| 1.1.0 | 2026-12-30 | - Added a home screen widget for a place you choose<br>- Added offline support: saved weather shows straight away and stays available without a connection<br>- Shows when the weather was last updated, and pull down to update it<br>- Place names follow the device's language<br>- Uses only your approximate location<br>- Clearer messages when location is denied, turned off or unavailable |
 | 1.0.3 | 2026-11-19 | - Smaller app size with R8 code and resource shrinking |
 | 1.0.2 | 2026-11-18 | - Weather descriptions follow the app language (Traditional Chinese or English)<br>- Dates and times follow the device's language and region |
 | 1.0.1 | 2026-11-11 | - Fixed the 5-day forecast showing the same high and low temperature<br>- Fixed the 5-day forecast showing night-time icons<br>- Fixed the location name shown after picking a searched place |
@@ -81,19 +89,21 @@ MinWeather is a side project built with Jetpack Compose to demonstrate modern An
   - Weather data provided by [OpenWeather](https://openweathermap.org/)
 
 ## Libraries
-- [Jetpack Compose](https://developer.android.com/jetpack/compose) – Modern UI toolkit
-- [Hilt](https://dagger.dev/hilt/) – Dependency Injection
-- [Retrofit](https://square.github.io/retrofit/) + [OkHttp](https://square.github.io/okhttp/) + [Kotlinx Serialization](https://github.com/Kotlin/kotlinx.serialization) – Networking & JSON
-- [Room](https://developer.android.com/training/data-storage/room) – Local database for cached weather and recent places
-- [Coil](https://github.com/coil-kt/coil) – Image loading
-- [Google Play Services Location](https://developers.google.com/android/guides/overview) – Device location
-- [Accompanist Permissions](https://google.github.io/accompanist/permissions/) – Runtime permissions in Compose
-- [Timber](https://github.com/JakeWharton/timber) – Logging
-- [Firebase Crashlytics](https://firebase.google.com/docs/crashlytics) – Crash and non-fatal error reports
+- [Jetpack Compose](https://developer.android.com/jetpack/compose): Modern UI toolkit
+- [Glance](https://developer.android.com/jetpack/androidx/releases/glance): Home screen widget
+- [Hilt](https://dagger.dev/hilt/): Dependency Injection
+- [Retrofit](https://square.github.io/retrofit/) + [OkHttp](https://square.github.io/okhttp/) + [Kotlinx Serialization](https://github.com/Kotlin/kotlinx.serialization): Networking & JSON
+- [Room](https://developer.android.com/training/data-storage/room): Local database for cached weather, recent places and the widget's place
+- [WorkManager](https://developer.android.com/develop/background-work/background-tasks/persistent): Background updates for the widget
+- [Coil](https://github.com/coil-kt/coil): Image loading
+- [Google Play Services Location](https://developers.google.com/android/guides/overview): Device location
+- [Accompanist Permissions](https://google.github.io/accompanist/permissions/): Runtime permissions in Compose
+- [Timber](https://github.com/JakeWharton/timber): Logging
+- [Firebase Crashlytics](https://firebase.google.com/docs/crashlytics): Crash and non-fatal error reports
 
 ## Fonts
-- [jf open 粉圓](https://github.com/justfont/open-huninn-font) – SIL Open Font License 1.1
-- [Iansui 芫荽](https://github.com/ButTaiwan/iansui) – SIL Open Font License 1.1
+- [jf open 粉圓](https://github.com/justfont/open-huninn-font): SIL Open Font License 1.1
+- [Iansui 芫荽](https://github.com/ButTaiwan/iansui): SIL Open Font License 1.1
 
 ## Requirements
 - Android Studio Narwhal Feature Drop | 2025.1.2 or newer
@@ -111,9 +121,8 @@ MinWeather is a side project built with Jetpack Compose to demonstrate modern An
 - Support Jetpack Navigation for multi-screen navigation
 - Add automated tests (Unit / UI / screenshot test)
 - Display weather forecasts with charts
-- Widget
 - Talkback
-- Add an About page with open source licences
+- Add an About page with open source licences, a way to send feedback and suggest features, and a link to review the app on Google Play
 - Reload weather when the system language changes, so weather descriptions switch language straight away
 
 ## Contact
