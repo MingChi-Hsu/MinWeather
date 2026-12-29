@@ -19,10 +19,13 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
 class WeatherRepositoryImpl @Inject constructor(
@@ -31,6 +34,8 @@ class WeatherRepositoryImpl @Inject constructor(
     private val cachePolicy: WeatherCachePolicy,
     private val clock: Clock
 ) : WeatherRepository {
+
+    private val refreshLocks = ConcurrentHashMap<String, Mutex>()
 
     override fun observeSavedCurrentConditions(coordinates: Coordinates): Flow<SavedCurrentConditions?> =
         cacheDao.observeCurrentConditions(coordinates.toCacheKey()).map { saved ->
@@ -47,9 +52,21 @@ class WeatherRepositoryImpl @Inject constructor(
 
     override suspend fun refreshIfStale(coordinates: Coordinates): Result<RefreshOutcome> {
         val placeKey = coordinates.toCacheKey()
+        val results = refreshLocks.getOrPut(placeKey) { Mutex() }.withLock { fetchStaleWeather(coordinates, placeKey) }
+
+        cacheDao.deleteFetchedBefore(clock.instant().minus(RETENTION).toEpochMilli())
+
+        return results.firstOrNull { it !is Result.Success }
+            ?: Result.Success(
+                if (results.any { it == Result.Success(RefreshOutcome.Fetched) }) RefreshOutcome.Fetched
+                else RefreshOutcome.AlreadyUpToDate
+            )
+    }
+
+    private suspend fun fetchStaleWeather(coordinates: Coordinates, placeKey: String): List<Result<RefreshOutcome>> {
         val language = Locale.getDefault().toOpenWeatherLanguage()
 
-        val results = coroutineScope {
+        return coroutineScope {
             val current = async {
                 val fetchedAt = cacheDao.getCurrentConditionsFetchedAt(placeKey)?.let(Instant::ofEpochMilli)
                 if (fetchedAt != null && !cachePolicy.isCurrentConditionsStale(fetchedAt)) {
@@ -68,14 +85,6 @@ class WeatherRepositoryImpl @Inject constructor(
             }
             listOf(current.await(), forecast.await())
         }
-
-        cacheDao.deleteFetchedBefore(clock.instant().minus(RETENTION).toEpochMilli())
-
-        return results.firstOrNull { it !is Result.Success }
-            ?: Result.Success(
-                if (results.any { it == Result.Success(RefreshOutcome.Fetched) }) RefreshOutcome.Fetched
-                else RefreshOutcome.AlreadyUpToDate
-            )
     }
 
     private suspend fun fetchAndSaveCurrentConditions(

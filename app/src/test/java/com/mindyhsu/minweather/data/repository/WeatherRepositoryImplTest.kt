@@ -8,6 +8,8 @@ import com.mindyhsu.minweather.domain.model.RefreshOutcome
 import com.mindyhsu.minweather.domain.model.Result
 import com.mindyhsu.minweather.fake.FakeClock
 import com.mindyhsu.minweather.data.remote.FakeWeatherRemoteDataSource
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -112,6 +114,20 @@ class WeatherRepositoryImplTest {
         clock.advanceBy(Duration.ofMinutes(10))
 
         assertEquals(Result.Success(RefreshOutcome.AlreadyUpToDate), repository.refreshIfStale(TAIPEI_101))
+    }
+
+    @Test
+    fun `refreshing the same place twice at the same time fetches it once`() = runTest {
+        remote.fetchDelayMs = 1_000
+
+        val outcomes = List(2) { async { repository.refreshIfStale(TAIPEI_101) } }.awaitAll()
+
+        assertEquals(
+            listOf(Result.Success(RefreshOutcome.Fetched), Result.Success(RefreshOutcome.AlreadyUpToDate)),
+            outcomes
+        )
+        assertEquals(1, remote.currentWeatherCalls)
+        assertEquals(1, remote.forecastCalls)
     }
 
     @Test
