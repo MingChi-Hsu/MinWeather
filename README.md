@@ -16,14 +16,14 @@ MinWeather is a side project built with Jetpack Compose to demonstrate modern An
 - 24-hour forecast in 3-hour intervals
 - 5-day forecast at a glance
 
-<img src ="doc/location_weather_details.gif" alt="isolated" width="200"/>
+<img src="doc/screenshots/home.png" alt="Weather and forecast for London" width="200"/>
 
 ### City Search
 - Enables city-name search to view weather details
 - Type-ahead suggestions (autocomplete) for faster, more accurate results
 - Quick access to the 5 most recently viewed places
 
-<img src ="doc/search.gif" alt="isolated" width="200"/>
+<img src="doc/screenshots/city_search.png" alt="Search results for London" width="200"/>
 
 ### Offline Support
 - Shows the weather saved on the device straight away, then refreshes it when it is out of date
@@ -35,10 +35,12 @@ MinWeather is a side project built with Jetpack Compose to demonstrate modern An
 - Picks the forecast for the time of day, so it stays useful between updates
 - Updates when you open the app, and in the background when its weather is more than 12 hours old
 
+<img src="doc/screenshots/widget.png" alt="Widget showing the weather for London on the home screen" width="200"/>
+
 ### Light & Dark Mode
 - Fully supports system light and dark themes
 
-<img src ="doc/light_dark_mode.gif" alt="isolated" width="200"/>
+<img src="doc/screenshots/dark_home.png" alt="Weather for London in dark mode" width="200"/>
 
 ### Localisation
 - App text and weather descriptions in English and Traditional Chinese; other languages fall back to English
