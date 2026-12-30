@@ -75,7 +75,7 @@ MinWeather is a side project built with Jetpack Compose to demonstrate modern An
 ## Release Note
 | Version | Date       | Description |
 | ------- |------------| ----------- |
-| 1.1.0 | 2026-12-30 | - Added a home screen widget for a place you choose<br>- Added offline support: saved weather shows straight away and stays available without a connection<br>- Shows when the weather was last updated, and pull down to update it<br>- Place names follow the device's language<br>- Uses only your approximate location<br>- Clearer messages when location is denied, turned off or unavailable |
+| 1.1.0 | 2026-12-31 | - Added a home screen widget for a place you choose<br>- Added offline support: saved weather shows straight away and stays available without a connection<br>- Shows when the weather was last updated, and pull down to update it<br>- Place names follow the device's language<br>- Uses only your approximate location<br>- Clearer messages when location is denied, turned off or unavailable |
 | 1.0.3 | 2026-11-19 | - Smaller app size with R8 code and resource shrinking |
 | 1.0.2 | 2026-11-18 | - Weather descriptions follow the app language (Traditional Chinese or English)<br>- Dates and times follow the device's language and region |
 | 1.0.1 | 2026-11-11 | - Fixed the 5-day forecast showing the same high and low temperature<br>- Fixed the 5-day forecast showing night-time icons<br>- Fixed the location name shown after picking a searched place |
