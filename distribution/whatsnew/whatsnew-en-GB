@@ -1,1 +1,6 @@
-- Smaller download size and general improvements
+- New home screen widget showing the weather for a place you choose
+- Saved weather shows straight away, and stays available without a connection
+- See when the weather was last updated, and pull down to update it
+- Place names follow your phone's language
+- Only your approximate location is used
+- Clearer messages when your location can't be found

@@ -5,9 +5,12 @@ import androidx.test.core.app.ApplicationProvider
 import com.mindyhsu.minweather.data.local.MinWeatherDatabase
 import com.mindyhsu.minweather.domain.model.Coordinates
 import com.mindyhsu.minweather.domain.model.RefreshOutcome
+import com.mindyhsu.minweather.domain.model.RefreshTrigger
 import com.mindyhsu.minweather.domain.model.Result
 import com.mindyhsu.minweather.fake.FakeClock
 import com.mindyhsu.minweather.data.remote.FakeWeatherRemoteDataSource
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -115,6 +118,20 @@ class WeatherRepositoryImplTest {
     }
 
     @Test
+    fun `refreshing the same place twice at the same time fetches it once`() = runTest {
+        remote.fetchDelayMs = 1_000
+
+        val outcomes = List(2) { async { repository.refreshIfStale(TAIPEI_101) } }.awaitAll()
+
+        assertEquals(
+            listOf(Result.Success(RefreshOutcome.Fetched), Result.Success(RefreshOutcome.AlreadyUpToDate)),
+            outcomes
+        )
+        assertEquals(1, remote.currentWeatherCalls)
+        assertEquals(1, remote.forecastCalls)
+    }
+
+    @Test
     fun `refreshing reports a fetch even when only the current conditions were stale`() = runTest {
         repository.refreshIfStale(TAIPEI_101)
         clock.advanceBy(Duration.ofMinutes(10).plusMillis(1))
@@ -154,6 +171,18 @@ class WeatherRepositoryImplTest {
 
         assertEquals(30.0, repository.observeSavedCurrentConditions(TAIPEI_101).first()!!.conditions.temperature, 0.001)
         assertEquals(2, repository.observeSavedForecast(TAIPEI_101).first()!!.size)
+    }
+
+    @Test
+    fun `two hour old weather is refetched in the app but not in the background`() = runTest {
+        repository.refreshIfStale(TAIPEI_101)
+        clock.advanceBy(Duration.ofHours(2))
+
+        assertEquals(
+            Result.Success(RefreshOutcome.AlreadyUpToDate),
+            repository.refreshIfStale(TAIPEI_101, RefreshTrigger.Background)
+        )
+        assertEquals(Result.Success(RefreshOutcome.Fetched), repository.refreshIfStale(TAIPEI_101))
     }
 
     @Test

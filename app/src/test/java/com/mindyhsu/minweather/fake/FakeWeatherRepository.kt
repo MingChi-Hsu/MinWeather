@@ -3,6 +3,7 @@ package com.mindyhsu.minweather.fake
 import com.mindyhsu.minweather.domain.model.Coordinates
 import com.mindyhsu.minweather.domain.model.CurrentConditions
 import com.mindyhsu.minweather.domain.model.RefreshOutcome
+import com.mindyhsu.minweather.domain.model.RefreshTrigger
 import com.mindyhsu.minweather.domain.model.Result
 import com.mindyhsu.minweather.domain.model.SavedCurrentConditions
 import com.mindyhsu.minweather.domain.model.WeatherSlot
@@ -31,6 +32,8 @@ class FakeWeatherRepository : WeatherRepository {
 
     var refreshCalls = 0
         private set
+    var lastRefreshTrigger: RefreshTrigger? = null
+        private set
 
     fun save(
         coordinates: Coordinates,
@@ -47,8 +50,9 @@ class FakeWeatherRepository : WeatherRepository {
 
     override fun observeSavedForecast(coordinates: Coordinates): Flow<List<WeatherSlot>?> = forecastOf(coordinates)
 
-    override suspend fun refreshIfStale(coordinates: Coordinates): Result<RefreshOutcome> {
+    override suspend fun refreshIfStale(coordinates: Coordinates, trigger: RefreshTrigger): Result<RefreshOutcome> {
         refreshCalls++
+        lastRefreshTrigger = trigger
         delay(refreshDelayMs.milliseconds)
         if (savedWeatherIsUpToDate) return Result.Success(RefreshOutcome.AlreadyUpToDate)
 

@@ -1,5 +1,6 @@
 package com.mindyhsu.minweather.data.repository
 
+import com.mindyhsu.minweather.domain.model.RefreshTrigger
 import com.mindyhsu.minweather.domain.model.WeatherSlot
 import com.mindyhsu.minweather.fake.FakeClock
 import org.junit.Assert.assertFalse
@@ -19,7 +20,7 @@ class WeatherCachePolicyTest {
 
         clock.advanceBy(Duration.ofMinutes(10).plusMillis(1))
 
-        assertTrue(policy.isCurrentConditionsStale(fetchedAt))
+        assertTrue(policy.isCurrentConditionsStale(fetchedAt, RefreshTrigger.InApp))
     }
 
     @Test
@@ -28,7 +29,7 @@ class WeatherCachePolicyTest {
 
         clock.advanceBy(Duration.ofMinutes(9))
 
-        assertFalse(policy.isCurrentConditionsStale(fetchedAt))
+        assertFalse(policy.isCurrentConditionsStale(fetchedAt, RefreshTrigger.InApp))
     }
 
     @Test
@@ -37,7 +38,7 @@ class WeatherCachePolicyTest {
 
         clock.advanceBy(Duration.ofMinutes(10))
 
-        assertFalse(policy.isCurrentConditionsStale(fetchedAt))
+        assertFalse(policy.isCurrentConditionsStale(fetchedAt, RefreshTrigger.InApp))
     }
 
     @Test
@@ -46,7 +47,7 @@ class WeatherCachePolicyTest {
 
         clock.advanceBy(Duration.ofDays(-1))
 
-        assertTrue(policy.isCurrentConditionsStale(fetchedAt))
+        assertTrue(policy.isCurrentConditionsStale(fetchedAt, RefreshTrigger.InApp))
     }
 
     @Test
@@ -55,7 +56,7 @@ class WeatherCachePolicyTest {
 
         clock.advanceBy(Duration.ofMinutes(60).plusMillis(1))
 
-        assertTrue(policy.isForecastStale(fetchedAt))
+        assertTrue(policy.isForecastStale(fetchedAt, RefreshTrigger.InApp))
     }
 
     @Test
@@ -64,7 +65,7 @@ class WeatherCachePolicyTest {
 
         clock.advanceBy(Duration.ofMinutes(59))
 
-        assertFalse(policy.isForecastStale(fetchedAt))
+        assertFalse(policy.isForecastStale(fetchedAt, RefreshTrigger.InApp))
     }
 
     @Test
@@ -73,7 +74,7 @@ class WeatherCachePolicyTest {
 
         clock.advanceBy(Duration.ofMinutes(60))
 
-        assertFalse(policy.isForecastStale(fetchedAt))
+        assertFalse(policy.isForecastStale(fetchedAt, RefreshTrigger.InApp))
     }
 
     @Test
@@ -82,7 +83,27 @@ class WeatherCachePolicyTest {
 
         clock.advanceBy(Duration.ofDays(-1))
 
-        assertTrue(policy.isForecastStale(fetchedAt))
+        assertTrue(policy.isForecastStale(fetchedAt, RefreshTrigger.InApp))
+    }
+
+    @Test
+    fun `in the background, weather is stale after 12 hours`() {
+        val fetchedAt = clock.instant()
+
+        clock.advanceBy(Duration.ofHours(12).plusMillis(1))
+
+        assertTrue(policy.isCurrentConditionsStale(fetchedAt, RefreshTrigger.Background))
+        assertTrue(policy.isForecastStale(fetchedAt, RefreshTrigger.Background))
+    }
+
+    @Test
+    fun `in the background, weather is not stale at exactly 12 hours`() {
+        val fetchedAt = clock.instant()
+
+        clock.advanceBy(Duration.ofHours(12))
+
+        assertFalse(policy.isCurrentConditionsStale(fetchedAt, RefreshTrigger.Background))
+        assertFalse(policy.isForecastStale(fetchedAt, RefreshTrigger.Background))
     }
 
     @Test

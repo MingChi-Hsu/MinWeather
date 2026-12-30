@@ -7,4 +7,6 @@ interface WidgetPlaceRepository {
     fun observeWidgetPlace(): Flow<Place?>
 
     suspend fun setWidgetPlace(place: Place)
+
+    suspend fun clearWidgetPlace()
 }

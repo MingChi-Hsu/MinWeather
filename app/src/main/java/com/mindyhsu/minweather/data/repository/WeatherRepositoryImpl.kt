@@ -9,6 +9,7 @@ import com.mindyhsu.minweather.data.mapper.toEntity
 import com.mindyhsu.minweather.data.remote.WeatherRemoteDataSource
 import com.mindyhsu.minweather.domain.model.Coordinates
 import com.mindyhsu.minweather.domain.model.RefreshOutcome
+import com.mindyhsu.minweather.domain.model.RefreshTrigger
 import com.mindyhsu.minweather.domain.model.Result
 import com.mindyhsu.minweather.domain.model.SavedCurrentConditions
 import com.mindyhsu.minweather.domain.model.WeatherSlot
@@ -19,10 +20,13 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
 class WeatherRepositoryImpl @Inject constructor(
@@ -31,6 +35,8 @@ class WeatherRepositoryImpl @Inject constructor(
     private val cachePolicy: WeatherCachePolicy,
     private val clock: Clock
 ) : WeatherRepository {
+
+    private val refreshLocks = ConcurrentHashMap<String, Mutex>()
 
     override fun observeSavedCurrentConditions(coordinates: Coordinates): Flow<SavedCurrentConditions?> =
         cacheDao.observeCurrentConditions(coordinates.toCacheKey()).map { saved ->
@@ -45,28 +51,10 @@ class WeatherRepositoryImpl @Inject constructor(
                 ?.takeIf { cachePolicy.isWorthShowing(it) }
         }
 
-    override suspend fun refreshIfStale(coordinates: Coordinates): Result<RefreshOutcome> {
+    override suspend fun refreshIfStale(coordinates: Coordinates, trigger: RefreshTrigger): Result<RefreshOutcome> {
         val placeKey = coordinates.toCacheKey()
-        val language = Locale.getDefault().toOpenWeatherLanguage()
-
-        val results = coroutineScope {
-            val current = async {
-                val fetchedAt = cacheDao.getCurrentConditionsFetchedAt(placeKey)?.let(Instant::ofEpochMilli)
-                if (fetchedAt != null && !cachePolicy.isCurrentConditionsStale(fetchedAt)) {
-                    Result.Success(RefreshOutcome.AlreadyUpToDate)
-                } else {
-                    fetchAndSaveCurrentConditions(coordinates, placeKey, language)
-                }
-            }
-            val forecast = async {
-                val fetchedAt = cacheDao.getForecastFetchedAt(placeKey)?.let(Instant::ofEpochMilli)
-                if (fetchedAt != null && !cachePolicy.isForecastStale(fetchedAt)) {
-                    Result.Success(RefreshOutcome.AlreadyUpToDate)
-                } else {
-                    fetchAndSaveForecast(coordinates, placeKey, language)
-                }
-            }
-            listOf(current.await(), forecast.await())
+        val results = refreshLocks.getOrPut(placeKey) { Mutex() }.withLock {
+            fetchStaleWeather(coordinates, placeKey, trigger)
         }
 
         cacheDao.deleteFetchedBefore(clock.instant().minus(RETENTION).toEpochMilli())
@@ -76,6 +64,34 @@ class WeatherRepositoryImpl @Inject constructor(
                 if (results.any { it == Result.Success(RefreshOutcome.Fetched) }) RefreshOutcome.Fetched
                 else RefreshOutcome.AlreadyUpToDate
             )
+    }
+
+    private suspend fun fetchStaleWeather(
+        coordinates: Coordinates,
+        placeKey: String,
+        trigger: RefreshTrigger
+    ): List<Result<RefreshOutcome>> {
+        val language = Locale.getDefault().toOpenWeatherLanguage()
+
+        return coroutineScope {
+            val current = async {
+                val fetchedAt = cacheDao.getCurrentConditionsFetchedAt(placeKey)?.let(Instant::ofEpochMilli)
+                if (fetchedAt != null && !cachePolicy.isCurrentConditionsStale(fetchedAt, trigger)) {
+                    Result.Success(RefreshOutcome.AlreadyUpToDate)
+                } else {
+                    fetchAndSaveCurrentConditions(coordinates, placeKey, language)
+                }
+            }
+            val forecast = async {
+                val fetchedAt = cacheDao.getForecastFetchedAt(placeKey)?.let(Instant::ofEpochMilli)
+                if (fetchedAt != null && !cachePolicy.isForecastStale(fetchedAt, trigger)) {
+                    Result.Success(RefreshOutcome.AlreadyUpToDate)
+                } else {
+                    fetchAndSaveForecast(coordinates, placeKey, language)
+                }
+            }
+            listOf(current.await(), forecast.await())
+        }
     }
 
     private suspend fun fetchAndSaveCurrentConditions(

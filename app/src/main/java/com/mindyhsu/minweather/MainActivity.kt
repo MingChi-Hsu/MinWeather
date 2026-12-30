@@ -10,19 +10,34 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import androidx.glance.appwidget.updateAll
+import androidx.lifecycle.lifecycleScope
+import com.mindyhsu.minweather.domain.model.RefreshTrigger
+import com.mindyhsu.minweather.domain.usecase.GetWidgetWeatherUseCase
+import com.mindyhsu.minweather.domain.usecase.RefreshWidgetWeatherUseCase
 import com.mindyhsu.minweather.feature.home.HomeRoute
 import com.mindyhsu.minweather.feature.home.HomeViewModel
+import com.mindyhsu.minweather.feature.widget.WeatherWidget
 import com.mindyhsu.minweather.ui.theme.MinWeatherTheme
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    @Inject
+    lateinit var getWidgetWeather: GetWidgetWeatherUseCase
+
+    @Inject
+    lateinit var refreshWidgetWeather: RefreshWidgetWeatherUseCase
 
     private val homeViewModel: HomeViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) handleIntent(intent)
+        redrawWidgetWhenItsWeatherChanges()
         enableEdgeToEdge()
         setContent {
             MinWeatherTheme {
@@ -35,6 +50,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        lifecycleScope.launch { refreshWidgetWeather(RefreshTrigger.InApp) }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleIntent(intent)
@@ -42,6 +62,12 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIntent(intent: Intent?) {
         if (intent?.action == ACTION_SHOW_WIDGET_PLACE) homeViewModel.showWidgetPlace()
+    }
+
+    private fun redrawWidgetWhenItsWeatherChanges() {
+        lifecycleScope.launch {
+            getWidgetWeather().collect { WeatherWidget().updateAll(this@MainActivity) }
+        }
     }
 
     companion object {
