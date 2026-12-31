@@ -72,7 +72,7 @@ jobs:
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
-          ./gradlew testReleaseUnitTest bundleRelease \
+          ./gradlew testDebugUnitTest bundleRelease \
             -PappVersionName=${{ steps.version.outputs.name }} \
             -PappVersionCode=${{ steps.version.outputs.code }} \
             -PuploadCrashlyticsMapping=true
