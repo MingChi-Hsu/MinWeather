@@ -24,6 +24,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.time.Duration
 import java.time.Instant
+import java.util.Locale
 
 @RunWith(RobolectricTestRunner::class)
 class WeatherRepositoryImplTest {
@@ -32,9 +33,11 @@ class WeatherRepositoryImplTest {
     private val remote = FakeWeatherRemoteDataSource()
     private val clock = FakeClock()
     private lateinit var repository: WeatherRepositoryImpl
+    private val originalLocale = Locale.getDefault()
 
     @Before
     fun setUp() {
+        Locale.setDefault(Locale.UK)
         database = Room.inMemoryDatabaseBuilder(
             ApplicationProvider.getApplicationContext(),
             MinWeatherDatabase::class.java
@@ -50,6 +53,7 @@ class WeatherRepositoryImplTest {
     @After
     fun tearDown() {
         database.close()
+        Locale.setDefault(originalLocale)
     }
 
     @Test
@@ -147,6 +151,41 @@ class WeatherRepositoryImplTest {
         clock.advanceBy(Duration.ofMinutes(6))
 
         assertEquals(Result.Success(RefreshOutcome.Fetched), repository.refreshIfStale(TAIPEI_101))
+    }
+
+    @Test
+    fun `after switching to Traditional Chinese, weather saved in English is fetched again`() = runTest {
+        repository.refreshIfStale(TAIPEI_101)
+
+        Locale.setDefault(Locale.TAIWAN)
+        repository.refreshIfStale(TAIPEI_101)
+
+        assertEquals(2, remote.currentWeatherCalls)
+        assertEquals(2, remote.forecastCalls)
+    }
+
+    @Test
+    fun `switching between languages that both show weather in English does not fetch it again`() = runTest {
+        Locale.setDefault(Locale.JAPAN)
+        repository.refreshIfStale(TAIPEI_101)
+
+        Locale.setDefault(Locale.FRANCE)
+        repository.refreshIfStale(TAIPEI_101)
+
+        assertEquals(1, remote.currentWeatherCalls)
+        assertEquals(1, remote.forecastCalls)
+    }
+
+    @Test
+    fun `failing to fetch weather in the new language keeps the weather in the old one`() = runTest {
+        repository.refreshIfStale(TAIPEI_101)
+        remote.isOffline = true
+
+        Locale.setDefault(Locale.TAIWAN)
+        repository.refreshIfStale(TAIPEI_101)
+
+        assertNotNull(repository.observeSavedCurrentConditions(TAIPEI_101).first())
+        assertNotNull(repository.observeSavedForecast(TAIPEI_101).first())
     }
 
     @Test

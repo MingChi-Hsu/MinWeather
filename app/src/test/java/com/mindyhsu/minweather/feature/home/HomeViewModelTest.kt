@@ -81,19 +81,6 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `granting permission again does not reload weather that is already shown`() = runTest(testDispatcher) {
-        collectUiStates()
-
-        // handlePermissionResult runs on every ON_START, e.g. when the user comes back to the app
-        viewModel.handlePermissionResult(isGranted = true)
-        advanceUntilIdle()
-        viewModel.handlePermissionResult(isGranted = true)
-        advanceUntilIdle()
-
-        assertEquals(1, weatherRepository.refreshCalls)
-    }
-
-    @Test
     fun `denying location permission with no weather shown asks for the permission and cannot be pulled to refresh`() = runTest(testDispatcher) {
         collectUiStates()
 
@@ -230,6 +217,144 @@ class HomeViewModelTest {
         val state = viewModel.weatherUiState.value
         assertNull(state.data)
         assertTrue(state.isWeatherUnavailable)
+    }
+
+    // --- Coming back to the app ---
+
+    @Test
+    fun `coming back to the app shows newly fetched weather`() = runTest(testDispatcher) {
+        collectUiStates()
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+
+        weatherRepository.fetchedCurrentConditions = FakeWeatherRepository.currentConditions(cityName = "Taipei")
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+
+        assertEquals("Taipei", viewModel.weatherUiState.value.data?.current?.cityName)
+    }
+
+    @Test
+    fun `while updating after coming back to the app, the old weather stays with no loading or refresh indicator`() = runTest(testDispatcher) {
+        collectUiStates()
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+        weatherRepository.refreshDelayMs = 1_000
+
+        viewModel.handlePermissionResult(isGranted = true)
+        runCurrent()
+
+        val state = viewModel.weatherUiState.value
+        assertEquals(2, weatherRepository.refreshCalls)
+        assertNotNull(state.data)
+        assertFalse(state.isLoading)
+        assertFalse(state.isRefreshing)
+    }
+
+    @Test
+    fun `coming back to the app with weather already up to date shows no message`() = runTest(testDispatcher) {
+        collectUiStates()
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+
+        weatherRepository.savedWeatherIsUpToDate = true
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+
+        val state = viewModel.weatherUiState.value
+        assertNotNull(state.data)
+        assertNull(state.refreshMessageRes)
+    }
+
+    @Test
+    fun `a failed update after coming back to the app keeps the weather and shows no message`() = runTest(testDispatcher) {
+        collectUiStates()
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+
+        weatherRepository.currentConditionsFetchFails = true
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+
+        val state = viewModel.weatherUiState.value
+        assertNotNull(state.data)
+        assertNull(state.refreshMessageRes)
+    }
+
+    @Test
+    fun `coming back to the app somewhere new without a connection clears the weather of the place before and offers a retry`() = runTest(testDispatcher) {
+        collectUiStates()
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+
+        locationRepository.currentLocationResult = Result.Success(Coordinates(latitude = 1.0, longitude = 1.0))
+        weatherRepository.currentConditionsFetchFails = true
+        weatherRepository.forecastFetchFails = true
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+
+        val state = viewModel.weatherUiState.value
+        assertNull(state.data)
+        assertTrue(state.isWeatherUnavailable)
+    }
+
+    @Test
+    fun `coming back to the app with location turned off keeps the weather and shows no message`() = runTest(testDispatcher) {
+        collectUiStates()
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+
+        locationRepository.locationEnabled = false
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+
+        val state = viewModel.weatherUiState.value
+        assertNotNull(state.data)
+        assertFalse(state.isLoading)
+        assertNull(state.refreshMessageRes)
+    }
+
+    @Test
+    fun `coming back to the app on a picked place updates that place instead of the current location`() = runTest(testDispatcher) {
+        collectUiStates()
+        viewModel.onResultClick(place("Zhongli District", "TW"))
+        advanceUntilIdle()
+
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+
+        assertEquals("Zhongli District, TW", viewModel.weatherUiState.value.data?.getLocationName(Locale.UK))
+        assertEquals(2, weatherRepository.refreshCalls)
+        assertEquals(0, locationRepository.currentLocationRequests)
+    }
+
+    @Test
+    fun `coming back to the app updates a picked place even without location permission`() = runTest(testDispatcher) {
+        collectUiStates()
+        viewModel.onResultClick(place("Zhongli District", "TW"))
+        advanceUntilIdle()
+
+        viewModel.handlePermissionResult(isGranted = false)
+        advanceUntilIdle()
+
+        assertNotNull(viewModel.weatherUiState.value.data)
+        assertEquals(2, weatherRepository.refreshCalls)
+    }
+
+    @Test
+    fun `coming back to the app does not interrupt a pull to refresh`() = runTest(testDispatcher) {
+        collectUiStates()
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+        weatherRepository.refreshDelayMs = 1_000
+        viewModel.refresh()
+        runCurrent()
+
+        viewModel.handlePermissionResult(isGranted = true)
+        runCurrent()
+
+        assertTrue(viewModel.weatherUiState.value.isRefreshing)
+        assertEquals(2, weatherRepository.refreshCalls)
     }
 
     // --- Pull to refresh ---
@@ -532,6 +657,24 @@ class HomeViewModelTest {
 
         assertEquals("Reading, GB", viewModel.weatherUiState.value.data?.getLocationName(Locale.UK))
         assertEquals(0, locationRepository.currentLocationRequests)
+    }
+
+    @Test
+    fun `tapping the widget while the weather on screen is updating keeps loading until the widget's place is ready`() = runTest(testDispatcher) {
+        widgetPlaceRepository.setWidgetPlace(place("Reading", "GB", Coordinates(latitude = 51.45, longitude = -0.97)))
+        widgetPlaceRepository.readDelayMs = 20
+        collectUiStates()
+        viewModel.handlePermissionResult(isGranted = true)
+        advanceUntilIdle()
+        weatherRepository.refreshDelayMs = 10
+
+        viewModel.handlePermissionResult(isGranted = true)
+        viewModel.showWidgetPlace()
+        advanceTimeBy(15.milliseconds)
+        assertTrue(viewModel.weatherUiState.value.isLoading)
+
+        advanceUntilIdle()
+        assertEquals("Reading, GB", viewModel.weatherUiState.value.data?.getLocationName(Locale.UK))
     }
 
     @Test

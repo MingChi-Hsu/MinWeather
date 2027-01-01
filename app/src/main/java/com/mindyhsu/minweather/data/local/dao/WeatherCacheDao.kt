@@ -9,6 +9,7 @@ import com.mindyhsu.minweather.data.local.entity.CurrentConditionsEntity
 import com.mindyhsu.minweather.data.local.entity.ForecastEntity
 import com.mindyhsu.minweather.data.local.entity.ForecastSlotEntity
 import com.mindyhsu.minweather.data.local.entity.ForecastWithSlots
+import com.mindyhsu.minweather.data.local.entity.SavedFetch
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -17,8 +18,8 @@ abstract class WeatherCacheDao {
     @Query("SELECT * FROM current_conditions WHERE placeKey = :placeKey")
     abstract fun observeCurrentConditions(placeKey: String): Flow<CurrentConditionsEntity?>
 
-    @Query("SELECT fetchedAtEpochMillis FROM current_conditions WHERE placeKey = :placeKey")
-    abstract suspend fun getCurrentConditionsFetchedAt(placeKey: String): Long?
+    @Query("SELECT fetchedAtEpochMillis, language FROM current_conditions WHERE placeKey = :placeKey")
+    abstract suspend fun getCurrentConditionsFetch(placeKey: String): SavedFetch?
 
     @Upsert
     abstract suspend fun upsertCurrentConditions(currentConditions: CurrentConditionsEntity)
@@ -27,8 +28,8 @@ abstract class WeatherCacheDao {
     @Query("SELECT * FROM forecast WHERE placeKey = :placeKey")
     abstract fun observeForecast(placeKey: String): Flow<ForecastWithSlots?>
 
-    @Query("SELECT fetchedAtEpochMillis FROM forecast WHERE placeKey = :placeKey")
-    abstract suspend fun getForecastFetchedAt(placeKey: String): Long?
+    @Query("SELECT fetchedAtEpochMillis, language FROM forecast WHERE placeKey = :placeKey")
+    abstract suspend fun getForecastFetch(placeKey: String): SavedFetch?
 
     @Transaction
     open suspend fun replaceForecast(forecast: ForecastEntity, slots: List<ForecastSlotEntity>) {

@@ -3,6 +3,7 @@ package com.mindyhsu.minweather.data.repository
 import com.mindyhsu.minweather.data.error.logFailure
 import com.mindyhsu.minweather.data.local.dao.WeatherCacheDao
 import com.mindyhsu.minweather.data.local.entity.ForecastEntity
+import com.mindyhsu.minweather.data.local.entity.SavedFetch
 import com.mindyhsu.minweather.data.local.toCacheKey
 import com.mindyhsu.minweather.data.mapper.toDomain
 import com.mindyhsu.minweather.data.mapper.toEntity
@@ -75,16 +76,16 @@ class WeatherRepositoryImpl @Inject constructor(
 
         return coroutineScope {
             val current = async {
-                val fetchedAt = cacheDao.getCurrentConditionsFetchedAt(placeKey)?.let(Instant::ofEpochMilli)
-                if (fetchedAt != null && !cachePolicy.isCurrentConditionsStale(fetchedAt, trigger)) {
+                val lastFetch = cacheDao.getCurrentConditionsFetch(placeKey)
+                if (lastFetch.isUsable(language) { cachePolicy.isCurrentConditionsStale(it, trigger) }) {
                     Result.Success(RefreshOutcome.AlreadyUpToDate)
                 } else {
                     fetchAndSaveCurrentConditions(coordinates, placeKey, language)
                 }
             }
             val forecast = async {
-                val fetchedAt = cacheDao.getForecastFetchedAt(placeKey)?.let(Instant::ofEpochMilli)
-                if (fetchedAt != null && !cachePolicy.isForecastStale(fetchedAt, trigger)) {
+                val lastFetch = cacheDao.getForecastFetch(placeKey)
+                if (lastFetch.isUsable(language) { cachePolicy.isForecastStale(it, trigger) }) {
                     Result.Success(RefreshOutcome.AlreadyUpToDate)
                 } else {
                     fetchAndSaveForecast(coordinates, placeKey, language)
@@ -93,6 +94,9 @@ class WeatherRepositoryImpl @Inject constructor(
             listOf(current.await(), forecast.await())
         }
     }
+
+    private fun SavedFetch?.isUsable(language: String, isStale: (fetchedAt: Instant) -> Boolean): Boolean =
+        this != null && this.language == language && !isStale(Instant.ofEpochMilli(fetchedAtEpochMillis))
 
     private suspend fun fetchAndSaveCurrentConditions(
         coordinates: Coordinates,
